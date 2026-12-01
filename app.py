@@ -367,7 +367,7 @@ def _build_forecast_action_plan(
             "tone": "wind",
             "text_en": (
                 f"Winds up to {peak_w:.0f} km/h on {w_labels_en}. "
-                "Switch to 온돌 (53–56°C) so cold window drafts don't trigger nonstop boiler firing."
+                "Switch to floor-heating mode (53–56°C) so cold window drafts don't trigger nonstop boiler firing."
             ),
             "text_ko": (
                 f"{w_labels_ko}요일 최대 {peak_w:.0f}km/h 바람이 예보되어 있습니다. "
@@ -591,7 +591,7 @@ def _build_savings_recommendations(
                 "savings_krw": int(trim_savings),
                 "note_en": "Once the floor slab is warm, 48–55°C water maintains steady radiant floor heat without overheating.",
                 "note_ko": "바닥이 한 번 데워진 후에는 48~55°C 난방수만으로도 복사열이 오래 유지되어 가스비를 크게 줄입니다.",
-                "label_en": f"Set Ondol {new_ondol:.0f}°C",
+                "label_en": f"Set Floor Heating Water to {new_ondol:.0f}°C",
                 "label_ko": f"온돌 {new_ondol:.0f}°C 적용",
                 "action_payload": {
                     "boiler_mode": "ondol_water",
@@ -680,15 +680,20 @@ def _build_savings_recommendations(
         if draft_savings >= 1000:
             tips.append({
                 "id": "draft_proofing",
-                "title_en": "Seal Window & Door Drafts (에어캡 · 문풍지 · 암막커튼)",
+                "title_en": "Seal Window & Door Drafts (Bubble Wrap, Weatherstripping & Blackout Curtains)",
                 "title_ko": "창문 에어캡(뽁뽁이)·문풍지·암막커튼으로 웃풍 차단",
                 "savings_krw": int(draft_savings),
                 "note_en": (
-                    f"Blocks cold wind ({avg_wind:.0f} km/h) from chilling the floor. Switch to 온돌 mode so window drafts don't fool your thermostat."
+                    f"Blocks cold wind ({avg_wind:.0f} km/h) from chilling the floor. Switch to floor-heating mode so window drafts don't fool your thermostat."
                     if boiler_mode == "indoor_temp"
                     else f"Blocks cold wind ({avg_wind:.0f} km/h) from chilling your floor slab and perimeter."
                 ),
-                "label_en": "Switch to 온돌 55°C" if boiler_mode == "indoor_temp" else None,
+                "note_ko": (
+                    f"찬바람({avg_wind:.0f}km/h)이 바닥을 식히지 않도록 막아 주세요. 창가 외풍 때문에 실내온도 조절기가 과하게 작동하는 것도 줄일 수 있습니다."
+                    if boiler_mode == "indoor_temp"
+                    else f"찬바람({avg_wind:.0f}km/h)이 바닥과 외벽 주변을 식히지 않도록 막아 주세요."
+                ),
+                "label_en": "Switch to Floor Heating at 55°C" if boiler_mode == "indoor_temp" else None,
                 "label_ko": "온돌 55°C 전환" if boiler_mode == "indoor_temp" else None,
                 "action_payload": {"boiler_mode": "ondol_water", "ondol_temp_c": 55.0} if boiler_mode == "indoor_temp" else None,
             })
@@ -699,7 +704,7 @@ def _build_savings_recommendations(
         cashback_krw = int(round(total_stack_m3_saved * 100, -1))
         tips.append({
             "id": "k_gas_cashback",
-            "title_en": "Enroll in K-Gas Cashback (도시가스 절약 캐시백)",
+            "title_en": "Enroll in the Korea Gas Savings Cashback Program",
             "title_ko": "한국가스공사 '도시가스 절약 캐시백' 신청하기",
             "savings_krw": cashback_krw,
             "note_en": "Cutting winter usage by 3%+ vs. last winter earns ₩50–200/m³ back in cash on top of lower bills.",
@@ -999,6 +1004,11 @@ def estimate_gas_bill(payload: Optional[dict[str, Any]] = None) -> dict[str, Any
 
 @app.get("/")
 def index():
+    return app.send_static_file("index.html")
+
+
+@app.get("/ko")
+def index_ko():
     return app.send_static_file("index.html")
 
 
