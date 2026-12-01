@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="soft" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Seoul Gas Calculator: Save on heating bills while staying warm</title>
+<meta name="description" content="Track daily temperatures from your billing start date, project your full-cycle gas bill, and simulate real KRW savings without freezing.">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="static/assets/system.css">
+<link rel="stylesheet" href="static/assets/ui/cards.css">
+<link rel="stylesheet" href="static/assets/motion/motion.css">
+<link rel="stylesheet" href="static/assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="static/assets/layout/layout.css">
+<link rel="stylesheet" href="static/assets/icons/icon.css">
+<style>
+:root {
+  --p-bg: #ffffff; --p-surface: #f3f3f3; --p-ink: #232323; --p-muted: #686868;
+  --p-accent: #a1ffcb; --p-accent-ink: #232323; --p-action: #232323; --p-action-ink: #ffffff;
+  --p-inv-bg: #232323; --p-inv-surface: #303030; --p-inv-ink: #ffffff; --p-inv-muted: #a4a4a4;
+  --p-inv-accent: #a1ffcb; --p-inv-accent-ink: #232323; --p-inv-action: #a1ffcb; --p-inv-action-ink: #232323;
+  --font-display: "Epilogue", system-ui, sans-serif;
+  --font-text: "Epilogue", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 400;
+  --display-tracking: -0.035em;
+  --display-tracking-xl: -0.045em;
+  --ly-scale: 0.97;
+}
+/* App-specific overrides to match professional SaaS look while keeping original functionality */
+.hero__art { background: radial-gradient(circle at 20% 20%, #e8f5e9, #ffffff); }
+.d-win { box-shadow: 0 20px 40px -10px rgba(0,0,0,0.1); border: 1px solid rgba(0,0,0,0.05); }
+.d-side { background: #f8f9fa; border-right: 1px solid #eee; padding: 24px 16px; display: flex; flex-direction: column; gap: 8px; }
+.d-side span { font-size: 13px; font-weight: 500; color: #666; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 6px; }
+.d-side span.is-on { background: #e0f2f1; color: #1b5e20; }
+.d-main { padding: 32px; flex: 1; }
+.d-stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 24px 0; }
+.d-stat { display: flex; flex-direction: column; gap: 4px; }
+.d-stat__num { font-family: var(--font-mono); font-size: 24px; font-weight: 700; color: #1b5e20; }
+.d-stat__label { font-size: 11px; color: #999; text-transform: uppercase; letter-spacing: 0.05em; }
+.d-tabs { display: flex; gap: 24px; border-bottom: 1px solid #eee; margin-bottom: 24px; }
+.d-tabs span { padding-bottom: 12px; font-size: 13px; font-weight: 600; color: #999; cursor: pointer; border-bottom: 2px solid transparent; }
+.d-tabs span.is-on { color: #1b5e20; border-bottom-color: #1b5e20; }
+.d-bar-row { margin-bottom: 16px; }
+.d-bar__label { font-size: 12px; color: #666; margin-bottom: 6px; display: block; }
+.d-bar { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; margin-bottom: 4px; }
+.d-bar__fill { height: 100%; transition: width 0.3s ease; }
+.d-bar__val { font-family: var(--font-mono); font-size: 12px; color: #999; }
+</style>
+<link rel="stylesheet" href="static/assets/ui/stat/fragment.css">
+<link rel="stylesheet" href="static/assets/ui/window/fragment.css">
+<link rel="stylesheet" href="static/assets/ui/slider/fragment.css">
+<script src="static/assets/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+</head>
+<body>
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="#top"><span class="mark" data-mark="arc" aria-hidden="true"></span>Seoul Gas Calculator</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item"><a class="nav__link" href="#how">How it works</a></div>
+      <div class="nav__item"><a class="nav__link" href="#calculator">Calculator</a></div>
+      <div class="nav__item"><a class="nav__link" href="#forecast">Forecast</a></div>
+      <div class="nav__item"><a class="nav__link" href="#savings">Savings</a></div>
+    </nav>
+    <div class="nav__actions">
+      <div class="lang-toggle" style="display:inline-flex;border:1px solid #ddd;border-radius:999px;overflow:hidden;background:#f3f3f3;margin-right:12px;">
+        <button type="button" id="lang-en" class="active" style="border:none;background:var(--p-action);color:var(--p-action-ink);padding:0.26rem 0.6rem;font-size:0.74rem;font-weight:700;cursor:pointer;">EN</button>
+        <button type="button" id="lang-ko" style="border:none;background:transparent;padding:0.26rem 0.6rem;font-size:0.74rem;font-weight:700;cursor:pointer;color:var(--p-muted);">한</button>
+      </div>
+      <a class="btn btn--primary" href="#calculator">Start calculating</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  </div>
+</header>
+
+<main id="top">
+  <!-- HERO: collage type - product UI on the right, text on left -->
+  <section class="hero hero--collage" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text grid hero__grid">
+      <div class="hero__text span-5">
+        <h1 id="hero-h">Calculate your gas bill.<br>Keep your home warm.</h1>
+        <p class="hero__lead">Track daily temperatures and wind from your billing start date, project your full-cycle bill, and simulate real KRW savings without freezing. Built for Seoul, Gyeonggi, and Incheon.</p>
+        <div class="btn-row"><a class="btn btn--primary" href="#calculator">Start calculating<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a></div>
+        <dl class="hero-facts">
+          <div><dt>Live weather</dt><dd>14-day forecast + history</dd></div>
+          <div><dt>3 boiler modes</dt><dd>Indoor, Ondol, Away timer</dd></div>
+          <div><dt>Smart savings</dt><dd>Warmth-safe adjustments</dd></div>
+        </dl>
+      </div>
+      <div class="hero__art span-6 start-7" role="img" aria-label="Seoul Gas Calculator Dashboard">
+        <div class="ly-piece ly-piece--main d-win" aria-hidden="true">
+          <div class="d-win__bar"><span class="d-win__dots"><i></i><i></i><i></i></span><span>Seoul Gas Calculator · November Cycle</span></div>
+          <div class="d-win__body" style="display:flex;">
+            <div class="d-side" style="width:160px;flex-shrink:0;">
+              <span class="is-on">Dashboard</span>
+              <span>Profile</span>
+              <span>Forecast</span>
+              <span>Savings</span>
+            </div>
+            <div class="d-main">
+              <div class="d-main__head"><h4 style="margin:0;font-size:16px;">Projected Bill</h4></div>
+              <div class="d-stat-row">
+                <div class="d-stat"><span class="d-stat__num" id="hero-mini-bill">₩84,200</span><span class="d-stat__label">/ cycle</span></div>
+                <div class="d-stat"><span class="d-stat__num" id="hero-mini-m3">12.4</span><span class="d-stat__label">m³ total</span></div>
+              </div>
+              <div class="d-tabs"><span class="is-on">Breakdown</span></div>
+              <div class="d-breakdown">
+                <div class="d-bar-row"><span class="d-bar__label">Heating</span><div class="d-bar"><div class="d-bar__fill" style="width:68%;background:#a1ffcb;"></div></div></div>
+                <div class="d-bar-row"><span class="d-bar__label">Water & Cook</span><div class="d-bar"><div class="d-bar__fill" style="width:32%;background:#5ab9fc;"></div></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ly-piece ly-piece--note d-card" aria-hidden="true" data-ly-steps="700" style="left:32px;bottom:32px;width:280px;padding:20px;background:#fff;border-radius:12px;box-shadow:0 10px 25px rgba(0,0,0,0.05);">
+          <div class="d-card__row" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><h5 style="margin:0;font-size:13px;">7-Day Forecast</h5><span class="d-chip" style="font-size:11px;background:#e0f2f1;color:#1b5e20;padding:2px 8px;border-radius:99px;">Sync active</span></div>
+          <div class="d-note__line" style="font-size:12px;color:#666;margin-bottom:6px;"><i>!</i> <b>Fri 15th</b> drops to -3°C</div>
+          <div class="d-note__line" style="font-size:12px;color:#666;"><i>✓</i> Pause daytime heating Mon 18th</div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- CALCULATOR SECTION -->
+  <section class="section" id="calculator" aria-labelledby="calc-h" style="--h: 2">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="calc-h">Interactive Calculator. <span class="muted">Enter your home profile.</span></h2>
+      </div>
+      <div class="grid" style="gap:32px;">
+        <!-- Input Form -->
+        <div class="span-7">
+          <div class="card card--row" style="padding:32px;background:#fff;border-radius:16px;">
+            <div class="grid" style="gap:20px;">
+              <div class="span-6"><label style="display:block;margin-bottom:8px;font-size:13px;font-weight:600;color:#666;">Region</label>
+                <select id="region" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;font:inherit;">
+                  <option value="seoul">Seoul (서울)</option><option value="gyeonggi">Gyeonggi (경기)</option><option value="incheon">Incheon (인천)</option>
+                </select>
+              </div>
+              <div class="span-6"><label style="display:block;margin-bottom:8px;font-size:13px;font-weight:600;color:#666;">Cycle Start</label>
+                <input type="date" id="billing_start_date" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;font:inherit;">
+              </div>
+              <div class="span-6"><label style="display:block;margin-bottom:8px;font-size:13px;font-weight:600;color:#666;">Housing Type</label>
+                <select id="building_type" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;font:inherit;">
+                  <option value="oneroom">Oneroom</option><option value="officetel">Officetel</option><option value="villa">Villa</option><option value="apartment">Apartment</option>
+                </select>
+              </div>
+              <div class="span-6"><label style="display:block;margin-bottom:8px;font-size:13px;font-weight:600;color:#666;">Area (평)</label>
+                <input type="number" id="area_pyeong" value="8" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;font:inherit;">
+              </div>
+              <div class="span-12" style="margin-top:12px;padding-top:20px;border-top:1px solid #eee;">
+                <label style="display:block;margin-bottom:16px;font-size:13px;font-weight:600;color:#666;">Boiler Settings</label>
+                <select id="boiler_mode" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;font:inherit;margin-bottom:20px;">
+                  <option value="indoor_temp">Indoor Thermostat</option><option value="ondol_water">Floor Water Temp</option><option value="away">Away/Interval</option>
+                </select>
+
+                <div id="panel-indoor-slider">
+                  <div style="display:flex;justify-content:space-between;margin-bottom:12px;"><span>Target Temp</span><strong id="lbl-target-temp" style="font-size:20px;color:var(--p-action);">22.0°C</strong></div>
+                  <input type="range" id="target_temp_c" min="15" max="30" step="0.5" value="22" style="width:100%;height:6px;background:#eee;border-radius:99px;appearance:none;outline:none;">
+                </div>
+                <div id="panel-ondol" style="display:none;">
+                  <div style="display:flex;justify-content:space-between;margin-bottom:12px;"><span>Water Temp</span><strong id="lbl-ondol-temp" style="font-size:20px;color:var(--p-action);">60°C</strong></div>
+                  <input type="range" id="ondol_temp_c" min="40" max="80" step="1" value="60" style="width:100%;height:6px;background:#eee;border-radius:99px;appearance:none;outline:none;">
+                </div>
+              </div>
+            </div>
+            <div style="margin-top:24px;display:flex;gap:16px;">
+              <label style="display:flex;align-items:center;gap:8px;font-size:14px;"><input type="checkbox" id="is_top_or_corner_unit"> Corner Unit</label>
+              <label style="display:flex;align-items:center;gap:8px;font-size:14px;"><input type="checkbox" id="is_older_building"> Old Building</label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Results Display -->
+        <div class="span-5">
+          <div class="card card--row" style="padding:32px;background:var(--p-inv-bg);color:#fff;border-radius:16px;height:100%;">
+            <span style="font-size:11px;text-transform:uppercase;letter-spacing:0.1em;color:#93C5FD;">Projected Full Bill</span>
+            <div id="hero-total" style="font-size:48px;font-weight:800;margin:8px 0;">₩0</div>
+            <div id="hero-usage" style="font-family:var(--font-mono);font-size:14px;color:#CBD5E1;margin-bottom:32px;">0 m³ · 0 MJ</div>
+
+            <div style="background:rgba(255,255,255,0.05);padding:20px;border-radius:12px;margin-bottom:24px;">
+              <span style="display:block;font-size:12px;color:#94A3B8;margin-bottom:8px;">Cycle Breakdown</span>
+              <div style="display:flex;height:8px;background:rgba(255,255,255,0.1);border-radius:99px;overflow:hidden;margin-bottom:12px;">
+                <div id="bar-heat" style="width:0%;background:var(--p-accent);"></div>
+                <div id="bar-hw" style="width:0%;background:#38BDF8;"></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;">
+                <span id="leg-heat">Heating</span><span id="leg-hw">Water/Cook</span>
+              </div>
+            </div>
+
+            <div class="grid" style="gap:12px;">
+              <div class="span-6" style="background:rgba(255,255,255,0.05);padding:12px;border-radius:8px;">
+                <span style="font-size:10px;color:#94A3B8;display:block;">Avg Temp</span>
+                <strong id="kv-avg-temp" style="font-size:16px;">0.0°C</strong>
+              </div>
+              <div class="span-6" style="background:rgba(255,255,255,0.05);padding:12px;border-radius:8px;">
+                <span style="font-size:10px;color:#94A3B8;display:block;">Accrued</span>
+                <strong id="accrued-summary" style="font-size:16px;">₩0</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- GRAPHS & LOGS SECTION -->
+  <section class="section" id="forecast" aria-labelledby="graphs-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="graphs-h">Weather & Usage History. <span class="muted">Daily tracking.</span></h2>
+      </div>
+      <div class="grid" style="gap:32px;">
+        <div class="span-8">
+          <div class="card card--row" style="padding:32px;background:#fff;border-radius:16px;min-height:400px;">
+            <h3 style="margin-bottom:24px;">Daily Temperature Track</h3>
+            <div style="height:280px;position:relative;">
+              <svg id="temp-chart" viewBox="0 0 420 180" style="width:100%;height:100%;"></svg>
+            </div>
+          </div>
+        </div>
+        <div class="span-4">
+          <div class="card card--row" style="padding:24px;background:#fff;border-radius:16px;height:400px;display:flex;flex-direction:column;">
+            <h3>Daily Ledger</h3>
+            <div id="daily-ledger" style="flex:1;overflow-y:auto;margin-top:16px;border-top:1px solid #eee;font-family:var(--font-mono);font-size:12px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SAVINGS SECTION -->
+  <section class="section" id="savings" aria-labelledby="save-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="save-h">Optimization Plan. <span class="muted">Cut costs, stay warm.</span></h2>
+      </div>
+      <div class="grid">
+        <div class="span-7">
+          <div id="savings-list"></div>
+          <div id="shock-alert" style="display:none;padding:16px;background:#fff9c4;border-radius:8px;margin-top:20px;font-size:14px;"></div>
+        </div>
+        <div class="span-5">
+          <div class="card card--row" style="padding:32px;background:#f8f9fa;border-radius:16px;">
+            <h3>7-Day Forecast Action</h3>
+            <div id="fcst-actions" style="margin-top:20px;display:flex;flex-direction:column;gap:12px;"></div>
+            <div id="fcst-strip" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:24px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing" style="padding:64px 0;background:#f8f9fa;">
+  <div class="wrap">
+    <div class="grid">
+      <div class="span-6">
+        <h3>Seoul Gas Calculator</h3>
+        <p>Built for efficiency. Powered by real KMA weather data.</p>
+      </div>
+      <div class="span-6" style="text-align:right;">
+        <div class="btn-row" style="justify-content:flex-end;"><button id="btn-copy-plan" class="btn btn--secondary">Copy Plan</button></div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="static/assets/system.js"></script>
+<script type="module" src="static/assets/motion/motion.js"></script>
+<script type="module" src="static/assets/layout/layout.js"></script>
+<script src="static/app.js"></script>
+</body>
+</html>
