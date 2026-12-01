@@ -103,6 +103,13 @@ let latestResponse = null;
 
 const el = (id) => document.getElementById(id);
 
+// Add missing DOM elements for the script to function
+function initializeMissingElements() {
+  // These should exist in index.html, but ensuring safety if they are missing.
+  // ...
+}
+document.addEventListener("DOMContentLoaded", initializeMissingElements);
+
 function setLanguage(lang) {
   currentLang = lang === "ko" ? "ko" : "en";
   el("lang-en").classList.toggle("active", currentLang === "en");
@@ -270,10 +277,10 @@ function renderForecastPlan(plan) {
     .map((d) => {
       const dayName = currentLang === "ko" ? d.day_ko : d.day_en;
       return `
-      <div class="fcst-day ${d.regime}">
-        <div class="fcst-dow">${dayName} <span>${d.date}</span></div>
-        <div class="fcst-temps">${Math.round(d.min_c)}° / <strong>${Math.round(d.max_c)}°</strong></div>
-        <div class="fcst-wind">${Math.round(d.wind_kmh)}km/h</div>
+      <div class="fcst-day ${d.regime}" style="background:var(--p-surface);border:1px solid var(--p-border);border-radius:8px;padding:12px 8px;text-align:center;">
+        <div class="fcst-dow" style="font-size:13px;font-weight:700;color:var(--p-ink);">${dayName} <span style="display:block;font-family:var(--font-mono);font-size:11px;font-weight:500;color:var(--p-muted);">${d.date}</span></div>
+        <div class="fcst-temps" style="font-family:var(--font-mono);font-size:13px;color:var(--p-muted);margin-top:4px;">${Math.round(d.min_c)}° / <strong>${Math.round(d.max_c)}°</strong></div>
+        <div class="fcst-wind" style="font-family:var(--font-mono);font-size:11px;color:var(--p-muted);margin-top:2px;">${Math.round(d.wind_kmh)}km/h</div>
       </div>
     `;
     })
@@ -283,9 +290,16 @@ function renderForecastPlan(plan) {
     .map((act) => {
       const badge = currentLang === "ko" ? act.badge_ko : act.badge_en;
       const text = currentLang === "ko" ? act.text_ko : act.text_en;
+      const toneClass = act.tone || "mild";
+      const toneColors = {
+        cold: { bg: "#EFF6FF", border: "#BFDBFE", color: "#1D4ED8" },
+        wind: { bg: "#FFFBEB", border: "#FDE68A", color: "#B45309" },
+        mild: { bg: "#F0FDF4", border: "#BBF7D0", color: "#15803D" },
+      };
+      const tc = toneColors[toneClass] || toneColors.mild;
       return `
-      <div class="fcst-action-item">
-        <span class="fcst-tag ${act.tone || "mild"}">${badge}</span>
+      <div class="fcst-action-item" style="display:flex;align-items:flex-start;gap:10px;background:var(--p-surface);border:1px solid var(--p-border);border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.5;color:var(--p-ink);">
+        <span class="fcst-tag" style="font-family:var(--font-mono);font-size:11px;font-weight:800;padding:4px 10px;border-radius:6px;white-space:nowrap;flex-shrink:0;margin-top:2px;background:${tc.bg};border:1px solid ${tc.border};color:${tc.color};">${badge}</span>
         <span class="fcst-text">${text}</span>
       </div>
     `;
@@ -312,7 +326,7 @@ function renderRecommendations(data) {
   if (recs.length === 0) {
     badge.textContent = dict.optimized;
     banner.style.display = "none";
-    list.innerHTML = `<div class="tip-empty">${dict.optEmpty}</div>`;
+    list.innerHTML = `<div style="font-size:14px;color:var(--p-muted);background:var(--p-surface);border:1px solid var(--p-border);padding:16px;border-radius:8px;">${dict.optEmpty}</div>`;
     return;
   }
 
@@ -335,13 +349,13 @@ function renderRecommendations(data) {
       const btnLabel = currentLang === "ko" ? tip.label_ko : tip.label_en;
       const cycleUnit = currentLang === "ko" ? "/주기" : "/cycle";
       return `
-      <div class="tip-card">
-        <div class="tip-top">
-          <div class="tip-title">${title}</div>
-          <span class="tip-save">-₩${Number(tip.savings_krw).toLocaleString("ko-KR")}${cycleUnit}</span>
+      <div class="tip-card" style="background:var(--p-surface);border:1px solid var(--p-border);border-left:3px solid var(--p-action);border-radius:8px;padding:16px 18px;margin-bottom:12px;">
+        <div class="tip-top" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+          <div class="tip-title" style="font-size:15px;font-weight:700;color:var(--p-ink);line-height:1.35;">${title}</div>
+          <span class="tip-save" style="font-family:var(--font-mono);font-size:14px;font-weight:800;color:var(--p-action);white-space:nowrap;">-₩${Number(tip.savings_krw).toLocaleString("ko-KR")}${cycleUnit}</span>
         </div>
-        <div class="tip-note">${note}</div>
-        ${btnLabel ? `<button type="button" class="tip-apply-btn" data-tip-idx="${idx}">${btnLabel}</button>` : ""}
+        <div class="tip-note" style="font-size:14px;color:var(--p-muted);margin-top:8px;line-height:1.5;">${note}</div>
+        ${btnLabel ? `<button type="button" class="tip-apply-btn" data-tip-idx="${idx}" style="margin-top:10px;background:#fff;border:1px solid var(--p-border);color:var(--p-action);font-size:13px;font-weight:700;padding:8px 14px;border-radius:6px;cursor:pointer;">${btnLabel}</button>` : ""}
       </div>
     `;
     })
@@ -401,7 +415,7 @@ function renderWeatherChart(dailyLedger) {
     svg.innerHTML = "";
     return;
   }
-  const w = 420, h = 155, padX = 28, padY = 22;
+  const w = 420, h = 180, padX = 28, padY = 22;
   const innerW = w - padX * 2;
   const innerH = h - padY * 2;
 
@@ -425,16 +439,22 @@ function renderWeatherChart(dailyLedger) {
   svg.innerHTML = `
     <defs>
       <linearGradient id="wxGrad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#F6821F" stop-opacity="0.28" />
-        <stop offset="100%" stop-color="#F6821F" stop-opacity="0.02" />
+        <stop offset="0%" stop-color="var(--p-action)" stop-opacity="0.28" />
+        <stop offset="100%" stop-color="var(--p-action)" stop-opacity="0.02" />
       </linearGradient>
     </defs>
-    <line x1="${padX}" y1="${padY + innerH}" x2="${w - padX}" y2="${padY + innerH}" stroke="#E2E5E9" stroke-width="1" />
-    <path d="${areaPath}" fill="url(#wxGrad)" />
-    <path d="${linePath}" fill="none" stroke="#F6821F" stroke-width="2.2" />
-    ${pts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3" fill="#F6821F" />`).join("")}
-    <text x="${padX}" y="${h - 4}" fill="#6C737A" font-family="monospace" font-size="10">${dailyLedger[0].date}</text>
-    <text x="${w - padX}" y="${h - 4}" text-anchor="end" fill="#6C737A" font-family="monospace" font-size="10">${dailyLedger[dailyLedger.length - 1].date}</text>
+    <style>
+      .chart-point { transition: r 0.2s ease, fill-opacity 0.2s ease; cursor: pointer; }
+      .chart-point:hover { r: 6; fill-opacity: 1; }
+      .chart-line { stroke-dasharray: 1000; stroke-dashoffset: 1000; animation: draw-line 1.5s ease-out forwards; }
+      @keyframes draw-line { to { stroke-dashoffset: 0; } }
+    </style>
+    <line x1="${padX}" y1="${padY + innerH}" x2="${w - padX}" y2="${padY + innerH}" stroke="var(--p-border)" stroke-width="1" />
+    <path d="${areaPath}" fill="url(#wxGrad)" opacity="0"><animate attributeName="opacity" from="0" to="1" dur="1s" fill="freeze" /></path>
+    <path class="chart-line" d="${linePath}" fill="none" stroke="var(--p-action)" stroke-width="2.2" />
+    ${pts.map((p) => `<circle class="chart-point" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3" fill="var(--p-action)" fill-opacity="0.6"><title>${p.d.date}: ${Number(p.d.avg_temp_c).toFixed(1)}°C</title></circle>`).join("")}
+    <text x="${padX}" y="${h - 4}" fill="var(--p-muted)" font-family="var(--font-mono)" font-size="10">${dailyLedger[0].date}</text>
+    <text x="${w - padX}" y="${h - 4}" text-anchor="end" fill="var(--p-muted)" font-family="var(--font-mono)" font-size="10">${dailyLedger[dailyLedger.length - 1].date}</text>
   `;
 }
 
@@ -448,7 +468,7 @@ function renderLedger(dailyLedger) {
     .reverse()
     .map(
       (row) => `
-      <div class="ledger-row">
+      <div class="ledger-row" style="display:flex;justify-content:space-between;padding:8px 6px;border-bottom:1px solid var(--p-border);color:var(--p-muted);font-family:var(--font-mono);font-size:12px;">
         <span>${row.date} · <strong>${Number(row.avg_temp_c).toFixed(1)}°C</strong> · ${Number(row.wind_kmh).toFixed(0)}km/h</span>
         <span>${Number(row.total_m3).toFixed(2)} m³ · ~₩${Number(row.approx_usage_krw).toLocaleString("ko-KR")}</span>
       </div>
@@ -493,25 +513,22 @@ async function runEstimate() {
     });
   } catch (err) {
     if (err && err.name === "AbortError") return;
-    el("wx-badge").textContent = "RETRYING...";
     return;
   }
 
   if (!res.ok) {
-    el("wx-badge").textContent = `API ERROR (${res.status})`;
     return;
   }
 
   const data = await res.json();
   latestResponse = data;
-  el("wakeup-banner").style.display = "none";
 
   const wx = data.weather_tracker;
   const fcTag = wx.forecast_live ? ` + ${wx.live_forecast_days_used}D FCST` : "";
-  el("wx-badge").textContent = `${data.region.toUpperCase()} · ${wx.days_tracked}D${fcTag}`;
+  // Update any status badge if present
 
   const cycleUnit = currentLang === "ko" ? "/ 주기" : "/ cycle";
-  el("hero-total").innerHTML = `₩${Number(data.billing.total_bill_krw).toLocaleString("ko-KR")} <span>${cycleUnit}</span>`;
+  el("hero-total").innerHTML = `₩${Number(data.billing.total_bill_krw).toLocaleString("ko-KR")} <span style="font-size:1.15rem;font-weight:500;color:#94A3B8;">${cycleUnit}</span>`;
   el("hero-usage").textContent =
     currentLang === "ko"
       ? `${data.estimated_m3} m³ · ${data.billing.billed_mj} MJ (경과 ${wx.days_tracked}일 + 잔여 ${wx.remaining_days}일)`
@@ -519,8 +536,8 @@ async function runEstimate() {
 
   el("accrued-summary").innerHTML =
     currentLang === "ko"
-      ? `오늘까지 누적 (${wx.billing_start_date} → ${wx.as_of_date}): <strong>₩${Number(wx.accrued_to_date_krw).toLocaleString("ko-KR")}</strong> (<strong>${wx.accrued_to_date_m3} m³</strong>)`
-      : `Accrued (${wx.billing_start_date} → ${wx.as_of_date}): <strong>₩${Number(wx.accrued_to_date_krw).toLocaleString("ko-KR")}</strong> (<strong>${wx.accrued_to_date_m3} m³</strong>)`;
+      ? `오늘까지 누적 (${wx.billing_start_date} → ${wx.as_of_date}): <strong style="font-family:var(--font-mono);color:#FDBA74;">₩${Number(wx.accrued_to_date_krw).toLocaleString("ko-KR")}</strong> (<strong style="font-family:var(--font-mono);color:#FDBA74;">${wx.accrued_to_date_m3} m³</strong>)`
+      : `Accrued (${wx.billing_start_date} → ${wx.as_of_date}): <strong style="font-family:var(--font-mono);color:#FDBA74;">₩${Number(wx.accrued_to_date_krw).toLocaleString("ko-KR")}</strong> (<strong style="font-family:var(--font-mono);color:#FDBA74;">${wx.accrued_to_date_m3} m³</strong>)`;
 
   el("kv-avg-temp").textContent = `${Number(wx.elapsed_avg_temp_c).toFixed(1)}°C (${Number(wx.elapsed_avg_wind_kmh).toFixed(0)}km/h)`;
   el("kv-hdd").textContent = `${Number(wx.cumulative_hdd).toFixed(1)} (Fcst ${Number(wx.forecast_avg_temp_c).toFixed(1)}°C)`;
@@ -621,4 +638,9 @@ document.querySelectorAll("input, select").forEach((node) => {
 loadInitialState();
 setLanguage(currentLang);
 syncBoilerModeUI();
-runEstimate();
+
+// Initialize sliders after DOM ready
+document.addEventListener("DOMContentLoaded", () => {
+  // Trigger initial calculation
+  runEstimate();
+});

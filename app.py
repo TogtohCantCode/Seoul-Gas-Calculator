@@ -16,8 +16,8 @@ from weather_tracker import (
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 app = Flask(
     __name__,
-    template_folder=os.path.join(BASE_DIR, "templates"),
-    static_folder=os.path.join(BASE_DIR, "static"),
+    static_folder=BASE_DIR,
+    static_url_path="",
 )
 
 # 2026 Residential City Gas Tariffs (주택용 취사·난방 단가, VAT excluded)
@@ -999,8 +999,7 @@ def estimate_gas_bill(payload: Optional[dict[str, Any]] = None) -> dict[str, Any
 
 @app.get("/")
 def index():
-    default_start = date.today().replace(day=1).isoformat()
-    return render_template("index.html", default_start_date=default_start)
+    return app.send_static_file("index.html")
 
 
 @app.post("/api/estimate")

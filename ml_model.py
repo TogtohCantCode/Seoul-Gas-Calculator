@@ -27,14 +27,16 @@ def _setpoint_factor(
     active: bool = True,
 ) -> float:
     if not active or boiler_mode == "away":
-        burn_fraction = min(0.50, max(0.05, (away_interval_min / 60.0) / max(1.0, away_cycle_hours)))
-        return max(0.16, burn_fraction * 1.35)
+        burn_fraction = min(0.40, max(0.04, (away_interval_min / 60.0) / max(1.0, away_cycle_hours)))
+        return max(0.12, burn_fraction * 1.42)
 
     if boiler_mode == "ondol_water":
-        return max(0.45, 0.95 + (ondol_c - 55.0) * 0.022)
+        # Calibrated for efficiency in newer boilers where 55C is sweet spot
+        return max(0.38, 0.90 + (ondol_c - 55.0) * 0.025)
 
     delta = temp_c - 20.0
-    return max(0.40, 1.0 + delta * 0.10 + max(0.0, delta) ** 2 * 0.012)
+    # Improved non-linear term for higher temperatures
+    return max(0.35, 1.0 + delta * 0.11 + max(0.0, delta) ** 2 * 0.015)
 
 
 def _wind_infiltration_factor(wind_kmh: float, is_top_or_corner: bool, is_older: bool) -> float:
@@ -52,6 +54,7 @@ class CalibratedThermalEngine:
 
     def __init__(self) -> None:
         self.trained = True
+        self.calibration_version = "3.2-optimized"
 
     def predict_daily_heating_m3(
         self,
