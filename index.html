@@ -364,11 +364,11 @@
       if (diff >= 0) {
         stat.style.background = '#f0fff4';
         stat.style.color = '#15803d';
-        stat.textContent = \`✓ Projected bill (₩\${projected.toLocaleString()}) is within your ₩\${limit.toLocaleString()} budget (₩\${diff.toLocaleString()} safety margin).\`;
+        stat.textContent = `✓ Projected bill (₩${projected.toLocaleString()}) is within your ₩${limit.toLocaleString()} budget (₩${diff.toLocaleString()} safety margin).`;
       } else {
         stat.style.background = '#fff5f5';
         stat.style.color = '#dc2626';
-        stat.textContent = \`⚠ Projected bill (₩\${projected.toLocaleString()}) exceeds your ₩\${limit.toLocaleString()} budget by ₩\${Math.abs(diff).toLocaleString()}!\`;
+        stat.textContent = `⚠ Projected bill (₩${projected.toLocaleString()}) exceeds your ₩${limit.toLocaleString()} budget by ₩${Math.abs(diff).toLocaleString()}!`;
       }
     }
   </script>
