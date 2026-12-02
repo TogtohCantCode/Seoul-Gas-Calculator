@@ -1,9 +1,16 @@
 const blocks = ["morning", "daytime", "evening", "night"];
 const STORAGE_KEY = "kr_gas_saver_v3";
 
+const REGION_DEFAULTS = {
+  seoul: { rate: "22.5268", base: "1250" },
+  gyeonggi: { rate: "22.6226", base: "1250" },
+  incheon: { rate: "22.5084", base: "1000" },
+};
+
 const I18N = {
   en: {
     eyebrow: "Capital Area Thermal Physics + 14-Day Live Forecast",
+    heroTitle: "Calculate your gas bill. Keep your home warm.",
     heroSub: "Tracks daily temperatures and wind speeds from your billing start date, projects your full-cycle bill, and simulates real KRW savings without freezing.",
     presetOneroom: "Oneroom · Cold",
     presetWfh: "WFH · Ondol 58°C",
@@ -107,9 +114,22 @@ const I18N = {
     menu: "Menu",
     mainNavigation: "Main navigation",
     heroArtLabel: "Seoul Gas Calculator dashboard preview",
+    // New keys for enhanced UI
+    orientationLabel: "Orientation",
+    householdSizeLabel: "Household Size",
+    orientationEastWest: "East/West",
+    orientationSouth: "South",
+    orientationNorthGround: "North/Ground",
+    householdSize1: "1 person",
+    householdSize2: "2 people",
+    householdSize3: "3 people",
+    householdSize4: "4 people",
+    householdSize5: "5+ people",
   },
   ko: {
     eyebrow: "수도권 난방 열역학 + 14일 실시간 기상 예보",
+    heroTitle: "도시가스 요금을 계산하고, 따뜻한 집을 유지하세요.",
+    heroSub: "검침 시작일부터 오늘까지의 기온·풍속과 14일 예보를 반영해 이번 달 예상 요금을 계산하고, 추위 없이 아낄 수 있는 맞춤 절약액을 시뮬레이션합니다.",
     presetOneroom: "원룸 · 한파 모드",
     presetWfh: "재택근무 · 온돌 58°C",
     presetApt: "아파트 · 3인 가구",
@@ -148,7 +168,7 @@ const I18N = {
     optimized: "최적화 완료",
     optEmpty: "현재 설정은 따뜻함과 가스 사용량의 균형이 잘 맞습니다.",
     pageTitle: "서울 도시가스 계산기 | 따뜻하게 지내며 난방비 절약하기",
-    pageDescription: "검침 시작일부터 기온과 풍속을 추적해 이번 청구 주기의 도시가스 요금을 예측하고, 따뜻함을 유지하면서 절약할 수 있는 방법을 확인하세요.",
+    pageDescription: "검침 시작일부터 기온과 풍속을 추적해 이번 청구 주기의 도시가스 요금을 예측하고, 따뜻함을 유지하며 절약할 수 있는 방법을 확인하세요.",
     skipContent: "본문으로 건너뛰기",
     brand: "서울 도시가스 계산기",
     navHow: "이용 방법",
@@ -213,6 +233,17 @@ const I18N = {
     menu: "메뉴",
     mainNavigation: "주 메뉴",
     heroArtLabel: "서울 도시가스 계산기 대시보드 미리 보기",
+    // New keys for enhanced UI
+    orientationLabel: "방향",
+    householdSizeLabel: "거주 인원",
+    orientationEastWest: "동/서",
+    orientationSouth: "남",
+    orientationNorthGround: "북/지상",
+    householdSize1: "1명",
+    householdSize2: "2명",
+    householdSize3: "3명",
+    householdSize4: "4명",
+    householdSize5: "5명 이상",
   },
 };
 
@@ -220,18 +251,10 @@ let currentLang = window.location.pathname === "/ko" ? "ko" : "en";
 let useSchedule = false;
 let debounceTimer = null;
 let inflightController = null;
-let latestRecommendations = [];
 let latestResponse = null;
 
 const el = (id) => document.getElementById(id);
 const valueOf = (id, fallback) => (el(id) ? el(id).value : fallback);
-
-// Add missing DOM elements for the script to function
-function initializeMissingElements() {
-  // These should exist in index.html, but ensuring safety if they are missing.
-  // ...
-}
-document.addEventListener("DOMContentLoaded", initializeMissingElements);
 
 function setLanguage(lang) {
   currentLang = lang === "ko" ? "ko" : "en";
@@ -257,8 +280,8 @@ function setLanguage(lang) {
   });
 
   if (latestResponse) {
-    renderRecommendations(latestResponse);
     renderForecastPlan(latestResponse.forecast_plan);
+    renderRecommendations(latestResponse);
   }
   saveStateToBrowser();
 }
@@ -366,7 +389,7 @@ function loadInitialState() {
 }
 
 function applyRecommendation(index) {
-  const tip = latestRecommendations[index];
+  const tip = latestRecommendations ? latestRecommendations[index] : null;
   if (!tip || !tip.action_payload) return;
   const p = tip.action_payload;
 
@@ -404,7 +427,7 @@ function renderForecastPlan(plan) {
         <div class="fcst-temps" style="font-family:var(--font-mono);font-size:13px;color:var(--p-muted);margin-top:4px;">${Math.round(d.min_c)}° / <strong>${Math.round(d.max_c)}°</strong></div>
         <div class="fcst-wind" style="font-family:var(--font-mono);font-size:11px;color:var(--p-muted);margin-top:2px;">${Math.round(d.wind_kmh)}km/h</div>
       </div>
-    `;
+    `
     })
     .join("");
 
@@ -424,7 +447,7 @@ function renderForecastPlan(plan) {
         <span class="fcst-tag" style="font-family:var(--font-mono);font-size:11px;font-weight:800;padding:4px 10px;border-radius:6px;white-space:nowrap;flex-shrink:0;margin-top:2px;background:${tc.bg};border:1px solid ${tc.border};color:${tc.color};">${badge}</span>
         <span class="fcst-text">${text}</span>
       </div>
-    `;
+    `
     })
     .join("");
 }
@@ -479,7 +502,7 @@ function renderRecommendations(data) {
         <div class="tip-note" style="font-size:14px;color:var(--p-muted);margin-top:8px;line-height:1.5;">${note}</div>
         ${btnLabel ? `<button type="button" class="tip-apply-btn" data-tip-idx="${idx}" style="margin-top:10px;background:#fff;border:1px solid var(--p-border);color:var(--p-action);font-size:13px;font-weight:700;padding:8px 14px;border-radius:6px;cursor:pointer;">${btnLabel}</button>` : ""}
       </div>
-    `;
+    `
     })
     .join("");
 
@@ -490,46 +513,57 @@ function renderRecommendations(data) {
 
 function applyPreset(name) {
   document.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c.dataset.preset === name));
+  const setIf = (id, val) => { const node = el(id); if (node) node.value = val; };
+  const checkIf = (id, val) => { const node = el(id); if (node) node.checked = val; };
   if (name === "oneroom_jan") {
-    el("month").value = "jan";
-    el("building_type").value = "oneroom";
-    el("area_pyeong").value = "8";
-    el("household_size").value = "1";
-    el("orientation").value = "east_west";
-    el("stove_type").value = "induction";
-    el("boiler_mode").value = "indoor_temp";
-    el("target_temp_c").value = "22";
-    el("heating_hours_per_day").value = "12";
-    el("is_top_or_corner_unit").checked = true;
-    el("is_older_building").checked = false;
+    setIf("month", "jan");
+    setIf("building_type", "oneroom");
+    setIf("area_pyeong", "8");
+    setIf("household_size", "1");
+    setIf("orientation", "east_west");
+    setIf("stove_type", "induction");
+    setIf("boiler_mode", "indoor_temp");
+    setIf("target_temp_c", "22");
+    setIf("heating_hours_per_day", "12");
+    checkIf("is_top_or_corner_unit", true);
+    checkIf("is_older_building", false);
   } else if (name === "wfh_balanced") {
-    el("month").value = "dec";
-    el("building_type").value = "officetel";
-    el("area_pyeong").value = "14";
-    el("household_size").value = "1";
-    el("orientation").value = "south";
-    el("stove_type").value = "induction";
-    el("boiler_mode").value = "ondol_water";
-    el("ondol_temp_c").value = "58";
-    el("heating_hours_per_day").value = "18";
-    el("is_top_or_corner_unit").checked = false;
-    el("is_older_building").checked = false;
+    setIf("month", "dec");
+    setIf("building_type", "officetel");
+    setIf("area_pyeong", "14");
+    setIf("household_size", "1");
+    setIf("orientation", "south");
+    setIf("stove_type", "induction");
+    setIf("boiler_mode", "ondol_water");
+    setIf("ondol_temp_c", "58");
+    setIf("heating_hours_per_day", "18");
+    checkIf("is_top_or_corner_unit", false);
+    checkIf("is_older_building", false);
   } else if (name === "apt_family") {
-    el("month").value = "jan";
-    el("building_type").value = "apartment";
-    el("area_pyeong").value = "26";
-    el("household_size").value = "3";
-    el("orientation").value = "south";
-    el("stove_type").value = "gas";
-    el("boiler_mode").value = "indoor_temp";
-    el("target_temp_c").value = "22.5";
-    el("heating_hours_per_day").value = "14";
-    el("is_top_or_corner_unit").checked = false;
-    el("is_older_building").checked = true;
+    setIf("month", "jan");
+    setIf("building_type", "apartment");
+    setIf("area_pyeong", "26");
+    setIf("household_size", "3");
+    setIf("orientation", "south");
+    setIf("stove_type", "gas");
+    setIf("boiler_mode", "indoor_temp");
+    setIf("target_temp_c", "22.5");
+    setIf("heating_hours_per_day", "14");
+    checkIf("is_top_or_corner_unit", false);
+    checkIf("is_older_building", true);
   }
   syncBoilerModeUI();
   scheduleUpdate();
 }
+
+const fmtDay = (dateStr) => {
+  try {
+    const d = new Date(dateStr);
+    return d.toLocaleDateString(currentLang === 'ko' ? 'ko-KR' : 'en-GB', { day: 'numeric', month: 'short' });
+  } catch (_) {
+    return dateStr;
+  }
+};
 
 function renderWeatherChart(dailyLedger) {
   const svg = el("temp-chart");
@@ -558,23 +592,100 @@ function renderWeatherChart(dailyLedger) {
   const linePath = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
   const areaPath = `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${(padY + innerH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padY + innerH).toFixed(1)} Z`;
 
-  svg.innerHTML = `
+  // Crosshair elements
+  const crosshair = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  crosshair.setAttribute('stroke', 'var(--p-action)');
+  crosshair.setAttribute('stroke-width', '1.5');
+  crosshair.setAttribute('stroke-dasharray', '4 4');
+  crosshair.style.opacity = '0';
+  crosshair.style.pointerEvents = 'none';
+  svg.appendChild(crosshair);
+
+  const hoverCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  hoverCircle.setAttribute('r', '4');
+  hoverCircle.setAttribute('fill', 'var(--p-action)');
+  hoverCircle.style.opacity = '0';
+  hoverCircle.style.pointerEvents = 'none';
+  svg.appendChild(hoverCircle);
+
+  const hoverText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  hoverText.setAttribute('font-size', '10');
+  hoverText.setAttribute('font-family', 'var(--font-mono)');
+  hoverText.setAttribute('fill', 'var(--p-ink)');
+  hoverText.style.pointerEvents = 'none';
+  hoverText.style.display = 'none';
+  svg.appendChild(hoverText);
+
+  let hoverX = null;
+  let hoverY = null;
+  let hoverTimeout = null;
+
+  const showHover = (x, y, pointIdx) => {
+    clearTimeout(hoverTimeout);
+    hoverX = x;
+    hoverY = y;
+    const point = pts[pointIdx];
+    if (!point) return;
+
+    // Show crosshair
+    crosshair.setAttribute('x1', x);
+    crosshair.setAttribute('x2', x);
+    crosshair.setAttribute('y1', padY);
+    crosshair.setAttribute('y2', padY + innerH);
+    crosshair.style.opacity = '1';
+
+    // Show hover circle
+    hoverCircle.setAttribute('cx', x);
+    hoverCircle.setAttribute('cy', y);
+    hoverCircle.style.opacity = '1';
+
+    // Show tooltip text
+    hoverText.setHTML ? hoverText.innerHTML = `<tspan>${fmtDay(point.d.date)}</tspan><tspan>${Number(point.d.avg_temp_c).toFixed(1)}°C</tspan>` : hoverText.textContent = `${fmtDay(point.d.date)}: ${Number(point.d.avg_temp_c).toFixed(1)}°C`;
+    hoverText.setAttribute('x', x);
+    hoverText.setAttribute('y', y - 8);
+    hoverText.style.display = 'block';
+  };
+
+  const hideHover = () => {
+    clearTimeout(hoverTimeout);
+    crosshair.style.opacity = '0';
+    hoverCircle.style.opacity = '0';
+    hoverText.style.display = 'none';
+  };
+
+  const move = e => {
+    const r = svg.getBoundingClientRect();
+    if (r.width === 0) return;
+    const coord = e.clientX - r.left;
+    const idx = Math.round(coord / r.width * (dailyLedger.length - 1));
+    if (idx >= 0 && idx < dailyLedger.length) {
+      const pt = pts[idx];
+      const x = pt.x;
+      const y = pt.y;
+      showHover(x, y, idx);
+    } else {
+      hideHover();
+    }
+  };
+
+  const leave = () => {
+    hideHover();
+  };
+
+  svg.addEventListener('pointermove', move);
+  svg.addEventListener('pointerleave', leave);
+
+  svg.innerHTML += `
     <defs>
       <linearGradient id="wxGrad" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="var(--p-action)" stop-opacity="0.28" />
         <stop offset="100%" stop-color="var(--p-action)" stop-opacity="0.02" />
       </linearGradient>
     </defs>
-    <style>
-      .chart-point { transition: r 0.2s ease, fill-opacity 0.2s ease; cursor: pointer; }
-      .chart-point:hover { r: 6; fill-opacity: 1; }
-      .chart-line { stroke-dasharray: 1000; stroke-dashoffset: 1000; animation: draw-line 1.5s ease-out forwards; }
-      @keyframes draw-line { to { stroke-dashoffset: 0; } }
-    </style>
     <line x1="${padX}" y1="${padY + innerH}" x2="${w - padX}" y2="${padY + innerH}" stroke="var(--p-border)" stroke-width="1" />
-    <path d="${areaPath}" fill="url(#wxGrad)" opacity="0"><animate attributeName="opacity" from="0" to="1" dur="1s" fill="freeze" /></path>
-    <path class="chart-line" d="${linePath}" fill="none" stroke="var(--p-action)" stroke-width="2.2" />
-    ${pts.map((p) => `<circle class="chart-point" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3" fill="var(--p-action)" fill-opacity="0.6"><title>${p.d.date}: ${Number(p.d.avg_temp_c).toFixed(1)}°C</title></circle>`).join("")}
+    <path d="${areaPath}" fill="url(#wxGrad)" />
+    <path d="${linePath}" fill="none" stroke="var(--p-action)" stroke-width="2.2" />
+    ${pts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3" fill="var(--p-action)" />`).join("")}
     <text x="${padX}" y="${h - 4}" fill="var(--p-muted)" font-family="var(--font-mono)" font-size="10">${dailyLedger[0].date}</text>
     <text x="${w - padX}" y="${h - 4}" text-anchor="end" fill="var(--p-muted)" font-family="var(--font-mono)" font-size="10">${dailyLedger[dailyLedger.length - 1].date}</text>
   `;
@@ -600,11 +711,11 @@ function renderLedger(dailyLedger) {
 }
 
 async function runEstimate() {
-  const targetTemp = parseFloat(valueOf("target_temp_c", "22"));
-  const ondolTemp = parseFloat(valueOf("ondol_temp_c", "60"));
-  const heatingHours = parseFloat(valueOf("heating_hours_per_day", "12"));
-  const awayMin = parseFloat(valueOf("away_interval_min", "20"));
-  const awayHrs = parseFloat(valueOf("away_cycle_hours", "3"));
+  const targetTemp = parseFloat(el("target_temp_c")?.value || "22");
+  const ondolTemp = parseFloat(el("ondol_temp_c")?.value || "60");
+  const heatingHours = parseFloat(el("heating_hours_per_day")?.value || "12");
+  const awayMin = parseFloat(el("away_interval_min")?.value || "20");
+  const awayHrs = parseFloat(el("away_cycle_hours")?.value || "3");
 
   if (el("lbl-target-temp")) el("lbl-target-temp").textContent = targetTemp.toFixed(1) + "°C";
   if (el("lbl-ondol-temp")) el("lbl-ondol-temp").textContent = ondolTemp.toFixed(0) + "°C";
@@ -612,20 +723,6 @@ async function runEstimate() {
   if (el("lbl-away-pattern")) {
     el("lbl-away-pattern").textContent =
       currentLang === "ko" ? `${awayHrs}시간마다 ${awayMin}분` : `${awayMin}m every ${awayHrs}h`;
-  }
-
-  for (const b of blocks) {
-    const temp = el("temp-" + b);
-    const active = el("act-" + b);
-    const label = el("val-" + b);
-    if (temp && active) {
-      const isActive = active.checked;
-      temp.disabled = !isActive;
-      if (label) {
-        const t = parseFloat(temp.value);
-        label.textContent = isActive ? t.toFixed(1) + "°C" : currentLang === "ko" ? "외출" : "Away";
-      }
-    }
   }
 
   const payload = collectState();
@@ -671,9 +768,7 @@ async function runEstimate() {
       : `Accrued (${wx.billing_start_date} → ${wx.as_of_date}): <strong style="font-family:var(--font-mono);color:#FDBA74;">₩${Number(wx.accrued_to_date_krw).toLocaleString("ko-KR")}</strong> (<strong style="font-family:var(--font-mono);color:#FDBA74;">${wx.accrued_to_date_m3} m³</strong>)`;
 
   el("kv-avg-temp").textContent = `${Number(wx.elapsed_avg_temp_c).toFixed(1)}°C (${Number(wx.elapsed_avg_wind_kmh).toFixed(0)}km/h)`;
-  if (el("kv-hdd")) {
-    el("kv-hdd").textContent = `${Number(wx.cumulative_hdd).toFixed(1)} (Fcst ${Number(wx.forecast_avg_temp_c).toFixed(1)}°C)`;
-  }
+  el("kv-hdd").textContent = `${Number(wx.cumulative_hdd).toFixed(1)} (Fcst ${Number(wx.forecast_avg_temp_c).toFixed(1)}°C)`;
 
   const heatM3 = data.breakdown_m3.space_heating;
   const hwM3 = data.breakdown_m3.hot_water_and_cooking;
@@ -727,14 +822,14 @@ on("btn-sched", "click", () => {
   scheduleUpdate();
 });
 
-on("lang-en", "click", () => switchLanguage("en"));
-on("lang-ko", "click", () => switchLanguage("ko"));
+on("lang-en", "click", () => setLanguage("en"));
+on("lang-ko", "click", () => setLanguage("ko"));
 
 on("btn-copy-plan", "click", async () => {
   if (!latestResponse) return;
   const bill = Number(latestResponse.billing.total_bill_krw).toLocaleString("ko-KR");
   const save = Number(latestResponse.combined_savings_krw || 0).toLocaleString("ko-KR");
-  const topTip = latestRecommendations[0];
+  const topTip = latestRecommendations ? latestRecommendations[0] : null;
   const tipText = topTip ? (currentLang === "ko" ? topTip.title_ko : topTip.title_en) : "";
   const summary =
     currentLang === "ko"
@@ -770,8 +865,9 @@ loadInitialState();
 setLanguage(currentLang);
 syncBoilerModeUI();
 
-// Initialize sliders after DOM ready
-document.addEventListener("DOMContentLoaded", () => {
-  // Trigger initial calculation
+// Trigger initial calculation
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", runEstimate);
+} else {
   runEstimate();
-});
+}

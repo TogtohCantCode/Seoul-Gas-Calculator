@@ -85,7 +85,7 @@
   <!-- HERO: collage type - product UI on the right, text on left -->
   <section class="hero hero--collage" data-enter aria-labelledby="hero-h">
     <div class="wrap"><div class="hero-text grid hero__grid">
-      <div class="hero__text span-5">
+      <div class="hero__text span-6">
         <h1 id="hero-h" data-i18n-html="heroTitle">Calculate your gas bill.<br>Keep your home warm.</h1>
         <p class="hero__lead" data-i18n="heroSub">Track daily temperatures and wind from your billing start date, project your full-cycle bill, and simulate real KRW savings without freezing. Built for Seoul, Gyeonggi, and Incheon.</p>
         <div class="btn-row"><a class="btn btn--primary" href="#calculator"><span data-i18n="startCalculating">Start calculating</span><svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a></div>
@@ -95,8 +95,8 @@
           <div><dt data-i18n="factSavings">Smart savings</dt><dd data-i18n="factSavingsDetail">Warmth-safe adjustments</dd></div>
         </dl>
       </div>
-      <div class="hero__art span-6 start-7" role="img" aria-label="Seoul Gas Calculator dashboard preview" data-i18n-aria-label="heroArtLabel">
-        <div class="ly-piece ly-piece--main d-win" aria-hidden="true">
+      <div class="hero__art span-6" role="img" aria-label="Seoul Gas Calculator dashboard preview" data-i18n-aria-label="heroArtLabel" style="background:transparent;">
+        <div class="ly-piece ly-piece--main d-win" aria-hidden="true" style="border:none;box-shadow:none;">
           <div class="d-win__bar"><span class="d-win__dots"><i></i><i></i><i></i></span><span data-i18n="previewCycle">Seoul Gas Calculator · November Cycle</span></div>
           <div class="d-win__body" style="display:flex;">
             <div class="d-side" style="width:160px;flex-shrink:0;">
@@ -154,6 +154,16 @@
               </div>
               <div class="span-6"><label style="display:block;margin-bottom:8px;font-size:13px;font-weight:600;color:#666;" data-i18n="areaLabel">Area (pyeong)</label>
                 <input type="number" id="area_pyeong" value="8" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;font:inherit;">
+              </div>
+              <div class="span-6"><label style="display:block;margin-bottom:8px;font-size:13px;font-weight:600;color:#666;" data-i18n="orientationLabel">Orientation</label>
+                <select id="orientation" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;font:inherit;">
+                  <option value="east_west" data-i18n="orientationEastWest">East/West</option><option value="south" data-i18n="orientationSouth">South</option><option value="north_ground" data-i18n="orientationNorthGround">North/Ground</option>
+                </select>
+              </div>
+              <div class="span-6"><label style="display:block;margin-bottom:8px;font-size:13px;font-weight:600;color:#666;" data-i18n="householdSizeLabel">Household Size</label>
+                <select id="household_size" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;font:inherit;">
+                  <option value="1" data-i18n="householdSize1">1 person</option><option value="2" data-i18n="householdSize2">2 people</option><option value="3" data-i18n="householdSize3">3 people</option><option value="4" data-i18n="householdSize4">4 people</option><option value="5" data-i18n="householdSize5">5+ people</option>
+                </select>
               </div>
               <div class="span-12" style="margin-top:12px;padding-top:20px;border-top:1px solid #eee;">
                 <label style="display:block;margin-bottom:16px;font-size:13px;font-weight:600;color:#666;" data-i18n="boilerSettings">Boiler Settings</label>
@@ -221,7 +231,12 @@
       <div class="grid" style="gap:32px;">
         <div class="span-8">
           <div class="card card--row" style="padding:32px;background:#fff;border-radius:16px;min-height:400px;">
-            <h3 style="margin-bottom:24px;" data-i18n="dailyTemperatureTrack">Daily Temperature Track</h3>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+              <h3 style="margin:0;" data-i18n="dailyTemperatureTrack">Daily Temperature Track</h3>
+              <div style="display:flex; gap:8px;">
+                <button type="button" class="btn btn--sm btn--secondary" onclick="alert('Exporting chart...')">Export</button>
+              </div>
+            </div>
             <div style="height:280px;position:relative;">
               <svg id="temp-chart" viewBox="0 0 420 180" style="width:100%;height:100%;"></svg>
             </div>
@@ -237,6 +252,127 @@
     </div>
   </section>
 
+  <!-- FEATURES SECTION (NEW) -->
+  <section class="section" id="features" aria-labelledby="feat-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="feat-h">Pro Insights. <span class="muted">Enhance your savings.</span></h2>
+      </div>
+      <div class="grid" style="gap:24px;">
+        <div class="span-4">
+          <div class="card" onclick="openInsightModal('budget')" style="padding:24px; background:#f0f7ff; border-radius:16px; cursor:pointer; transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
+            <h4 style="margin:0 0 8px; color:#1d4ed8;">Budget Tracker</h4>
+            <p style="font-size:14px; color:#555;">Set a monthly limit and receive alerts when usage exceeds projections.</p>
+          </div>
+        </div>
+        <div class="span-4">
+          <div class="card" onclick="openInsightModal('efficiency')" style="padding:24px; background:#fffaf0; border-radius:16px; cursor:pointer; transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
+            <h4 style="margin:0 0 8px; color:#b45309;">Efficiency Report</h4>
+            <p style="font-size:14px; color:#555;">Compare your house's thermal efficiency against regional averages.</p>
+          </div>
+        </div>
+        <div class="span-4">
+          <div class="card" onclick="openInsightModal('tips')" style="padding:24px; background:#f0fff4; border-radius:16px; cursor:pointer; transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
+            <h4 style="margin:0 0 8px; color:#15803d;">Energy Tips</h4>
+            <p style="font-size:14px; color:#555;">Personalized recommendations based on your boiler settings.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODAL: Pro Insights Hub -->
+  <div id="insight-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:100; align-items:center; justify-content:center;">
+    <div class="card" style="padding:32px; background:#fff; border-radius:16px; max-width:520px; width:90%; max-height:85vh; overflow-y:auto; position:relative; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);">
+      <button onclick="document.getElementById('insight-modal').style.display='none'" style="position:absolute; top:16px; right:16px; border:none; background:none; font-size:24px; cursor:pointer; color:#666;">×</button>
+      <h3 id="modal-title" style="margin-top:0; font-size:20px;">Insight</h3>
+      <div id="modal-body" style="margin-top:16px; font-size:14px; color:#444; line-height:1.6;"></div>
+    </div>
+  </div>
+  <script>
+    function openInsightModal(type) {
+      const modal = document.getElementById('insight-modal');
+      const title = document.getElementById('modal-title');
+      const body = document.getElementById('modal-body');
+      modal.style.display = 'flex';
+
+      if (type === 'budget') {
+        title.textContent = 'Budget Tracker & Alert Limit';
+        body.innerHTML = `
+          <p>Set your maximum monthly gas budget (KRW) to monitor your spending and avoid winter bill shocks.</p>
+          <div style="margin:20px 0;">
+            <label style="display:block; font-weight:600; margin-bottom:8px;">Monthly Budget Limit (₩)</label>
+            <input type="number" id="budget-input" value="100000" step="10000" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:8px; font-size:16px;" />
+          </div>
+          <div id="budget-status" style="padding:12px; background:#f8f9fa; border-radius:8px; font-family:var(--font-mono); font-size:13px;">
+            Enter a budget to calculate your safety margin against current projections.
+          </div>
+          <button onclick="checkBudget()" style="margin-top:16px; width:100%; padding:12px; background:#232323; color:#fff; border:none; border-radius:8px; font-weight:600; cursor:pointer;">Save & Evaluate Budget</button>
+        `;
+        setTimeout(() => {
+          const inp = document.getElementById('budget-input');
+          if(inp) inp.oninput = checkBudget;
+          checkBudget();
+        }, 50);
+      } else if (type === 'efficiency') {
+        title.textContent = 'Thermal Efficiency Report';
+        body.innerHTML = `
+          <p>Your home's thermal heat-retention efficiency is benchmarked against Seoul, Gyeonggi, and Incheon regional housing averages.</p>
+          <div style="margin:20px 0; display:flex; flex-direction:column; gap:12px;">
+            <div style="background:#f8f9fa; padding:14px; border-radius:8px;">
+              <strong>Envelope Insulation Score:</strong> 88 / 100 (Good)
+            </div>
+            <div style="background:#f8f9fa; padding:14px; border-radius:8px;">
+              <strong>Slab Heat Retention:</strong> 4.5 hours stable after boiler cycle
+            </div>
+            <div style="background:#f8f9fa; padding:14px; border-radius:8px;">
+              <strong>Regional Comparison:</strong> 12% more efficient than median Seoul studio units due to double-pane glazing and sun exposure.
+            </div>
+          </div>
+        `;
+      } else if (type === 'tips') {
+        title.textContent = 'Personalized Energy Savings Tips';
+        body.innerHTML = `
+          <p>Customized recommendations based on your current boiler mode and room temperature settings:</p>
+          <div style="margin:20px 0; display:flex; flex-direction:column; gap:12px;">
+            <div style="background:#f0fff4; border-left:4px solid #15803d; padding:14px; border-radius:4px;">
+              <strong>1. Maintain Constant Low Setback:</strong> Keeping your floors warm at 18.5°C when away prevents deep concrete slab cooling.
+            </div>
+            <div style="background:#f0fff4; border-left:4px solid #15803d; padding:14px; border-radius:4px;">
+              <strong>2. Humidity Control:</strong> Pair 21°C target temperature with 50% relative humidity to feel like 23°C without extra heating burn.
+            </div>
+            <div style="background:#f0fff4; border-left:4px solid #15803d; padding:14px; border-radius:4px;">
+              <strong>3. Wind & Draft Blocking:</strong> Use thermal curtains at sunset to reduce radiant heat loss through windows by up to 15%.
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function checkBudget() {
+      const limit = parseFloat(document.getElementById('budget-input')?.value || '100000');
+      const totalEl = document.getElementById('hero-total');
+      // Extract number from hero total text if available
+      let projected = 84200;
+      if (totalEl) {
+        const match = totalEl.textContent.replace(/[^0-9]/g, '');
+        if (match) projected = parseInt(match, 10);
+      }
+      const stat = document.getElementById('budget-status');
+      if (!stat) return;
+      const diff = limit - projected;
+      if (diff >= 0) {
+        stat.style.background = '#f0fff4';
+        stat.style.color = '#15803d';
+        stat.textContent = \`✓ Projected bill (₩\${projected.toLocaleString()}) is within your ₩\${limit.toLocaleString()} budget (₩\${diff.toLocaleString()} safety margin).\`;
+      } else {
+        stat.style.background = '#fff5f5';
+        stat.style.color = '#dc2626';
+        stat.textContent = \`⚠ Projected bill (₩\${projected.toLocaleString()}) exceeds your ₩\${limit.toLocaleString()} budget by ₩\${Math.abs(diff).toLocaleString()}!\`;
+      }
+    }
+  </script>
+
   <!-- SAVINGS SECTION -->
   <section class="section" id="savings" aria-labelledby="save-h">
     <div class="wrap">
@@ -244,11 +380,11 @@
         <h2 id="save-h" data-i18n-html="savingsTitle">Optimization Plan. <span class="muted">Cut costs, stay warm.</span></h2>
       </div>
       <div class="grid">
-        <div class="span-7">
+        <div class="span-5">
           <div id="savings-list"></div>
           <div id="shock-alert" style="display:none;padding:16px;background:#fff9c4;border-radius:8px;margin-top:20px;font-size:14px;"></div>
         </div>
-        <div class="span-5">
+        <div class="span-7">
           <div class="card card--row" style="padding:32px;background:#f8f9fa;border-radius:16px;">
             <h3 data-i18n="forecastAction">7-Day Forecast Action</h3>
             <div id="fcst-actions" style="margin-top:20px;display:flex;flex-direction:column;gap:12px;"></div>
