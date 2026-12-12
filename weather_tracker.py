@@ -220,16 +220,73 @@ def _region_rows(region: str) -> tuple[Optional[list[dict[str, Any]]], Optional[
     return None, error, False
 
 
+MAX_CLIENT_ROWS = 120
+
+
+def _num(value: Any, lo: float, hi: float) -> Optional[float]:
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return None
+    return v if lo <= v <= hi else None  # also rejects NaN and infinities
+
+
+def clean_client_rows(raw: Any, today: date) -> Optional[list[dict[str, Any]]]:
+    """Validate weather rows the visitor's browser fetched from Open-Meteo.
+
+    They only ever affect that visitor's own estimate, but are checked strictly anyway:
+    a bounded list of distinct ISO dates near today with physically plausible values.
+    Returns None if anything is off, so the server falls back to its own fetch.
+    """
+    if not isinstance(raw, list) or not raw or len(raw) > MAX_CLIENT_ROWS:
+        return None
+    earliest, latest = today - timedelta(days=100), today + timedelta(days=20)
+    rows: dict[str, dict[str, Any]] = {}
+    for item in raw:
+        if not isinstance(item, dict):
+            return None
+        try:
+            d = date.fromisoformat(str(item.get("date", ""))[:10])
+        except ValueError:
+            return None
+        if not (earliest <= d <= latest):
+            return None
+        avg = _num(item.get("avg_temp_c"), -50, 50)
+        lo = _num(item.get("min_temp_c"), -60, 50)
+        hi = _num(item.get("max_temp_c"), -50, 60)
+        wind = _num(item.get("wind_kmh"), 0, 300)
+        if avg is None or wind is None:
+            return None
+        rows[d.isoformat()] = {
+            "date": d.isoformat(),
+            "avg_temp_c": round(avg, 1),
+            "min_temp_c": round(lo if lo is not None else avg - 4.0, 1),
+            "max_temp_c": round(hi if hi is not None else avg + 4.0, 1),
+            "wind_kmh": round(wind, 1),
+            "source": "live",
+        }
+    return [rows[k] for k in sorted(rows)]
+
+
 def fetch_seoul_weather_range(
     raw_start_date: Any,
     region: str = "seoul",
     today: Optional[date] = None,
+    client_rows: Any = None,
 ) -> dict[str, Any]:
     end_dt = today or seoul_today()
     start_dt = resolve_billing_start_date(raw_start_date, today=end_dt)
     clean_region = region if region in REGION_COORDS else "seoul"
 
-    rows, error, stale = _region_rows(clean_region)
+    # Prefer weather the visitor's browser fetched (it uses the visitor's own IP, so
+    # shared hosting IPs being rate-limited by Open-Meteo doesn't matter). Fall back to
+    # fetching on the server when it's missing, invalid or doesn't cover today.
+    browser_rows = clean_client_rows(client_rows, end_dt)
+    if browser_rows and any(r["date"] == end_dt.isoformat() for r in browser_rows):
+        rows, error, stale, via = browser_rows, None, False, "browser"
+    else:
+        rows, error, stale = _region_rows(clean_region)
+        via = "server"
     start_iso, end_iso = start_dt.isoformat(), end_dt.isoformat()
 
     daily_rows: list[dict[str, Any]] = []
@@ -249,7 +306,7 @@ def fetch_seoul_weather_range(
     elapsed_avg_wind = round(sum(winds) / max(1, len(winds)), 1)
     cumulative_hdd = round(sum(max(0.0, 18.0 - t) for t in temps), 1)
 
-    fetched_at = _RAW.get(clean_region, (None,))[0]
+    fetched_at = _RAW.get(clean_region, (None,))[0] if via == "server" else None
     return {
         "region": clean_region,
         "billing_start_date": start_iso,
@@ -266,4 +323,5 @@ def fetch_seoul_weather_range(
         "weather_error": error if (source == "fallback" or stale) else None,
         "weather_stale": stale,
         "weather_fetched_at": datetime.fromtimestamp(fetched_at, KST).isoformat(timespec="minutes") if fetched_at else None,
+        "weather_via": via if source != "fallback" else None,
     }

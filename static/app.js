@@ -330,9 +330,62 @@ function queue() {
   clearTimeout(debounce);
   debounce = setTimeout(run, 220);
 }
+/* Weather is fetched by the visitor's browser and sent with each estimate, so the
+   visitor's own IP is used: Open-Meteo rate-limits the shared IPs of free hosting.
+   The server still fetches it itself if this fails. */
+const REGION_COORDS = { seoul: [37.5665, 126.978], gyeonggi: [37.2636, 127.0286], incheon: [37.4563, 126.7052] };
+const WX_TTL_MS = 30 * 60 * 1000;
+const wxPending = {};
+
+function parseOpenMeteo(payload) {
+  const d = payload && payload.daily;
+  if (!d || !Array.isArray(d.time)) return null;
+  const at = (arr, i) => (Array.isArray(arr) && arr[i] != null ? Number(arr[i]) : null);
+  const rows = d.time.map((day, i) => {
+    const lo = at(d.temperature_2m_min, i), hi = at(d.temperature_2m_max, i);
+    let avg = at(d.temperature_2m_mean, i);
+    if (avg == null && lo != null && hi != null) avg = (lo + hi) / 2;
+    const wind = at(d.wind_speed_10m_max, i);
+    return avg == null || wind == null ? null
+      : { date: String(day).slice(0, 10), avg_temp_c: avg, min_temp_c: lo, max_temp_c: hi, wind_kmh: wind };
+  }).filter(Boolean);
+  return rows.length ? rows : null;
+}
+
+async function browserWeather(region) {
+  const key = "seoul_gas_wx_" + region;
+  try {
+    const cached = JSON.parse(localStorage.getItem(key) || "null");
+    if (cached && Date.now() - cached.at < WX_TTL_MS && Array.isArray(cached.rows)) return cached.rows;
+  } catch (_) { /* ignore bad cache */ }
+  if (wxPending[region]) return wxPending[region];
+  const [lat, lon] = REGION_COORDS[region] || REGION_COORDS.seoul;
+  const url = "https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({
+    latitude: lat, longitude: lon, past_days: 60, forecast_days: 14, timezone: "Asia/Seoul",
+    daily: "temperature_2m_mean,temperature_2m_min,temperature_2m_max,wind_speed_10m_max",
+  });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  wxPending[region] = fetch(url, { signal: ctrl.signal, credentials: "omit", referrerPolicy: "no-referrer" })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => {
+      const rows = parseOpenMeteo(j);
+      if (rows) { try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), rows })); } catch (_) { /* storage full */ } }
+      return rows;
+    })
+    .catch(() => null)
+    .finally(() => { clearTimeout(timer); delete wxPending[region]; });
+  return wxPending[region];
+}
+
+let runSeq = 0;
 async function run() {
+  const seq = ++runSeq;
   const payload = collectState();
   save();
+  const rows = await browserWeather(payload.region || "seoul");
+  if (seq !== runSeq) return; // a newer change started while the weather loaded
+  if (rows) payload.client_weather = rows;
   if (inflight) inflight.abort();
   inflight = new AbortController();
   const opts = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), signal: inflight.signal };
@@ -372,7 +425,8 @@ function render(d) {
   // Hover the source label to see why live weather is missing or which fetch it came from.
   $("source").title = wx.weather_error
     ? `Open-Meteo: ${wx.weather_error}${wx.weather_stale ? " (showing last good data)" : ""}`
-    : wx.weather_fetched_at ? `Open-Meteo, fetched ${wx.weather_fetched_at}` : "";
+    : wx.weather_via === "browser" ? "Open-Meteo, loaded by your browser"
+    : wx.weather_fetched_at ? `Open-Meteo, fetched by the server ${wx.weather_fetched_at}` : "";
 
   const all = [...(wx.daily_ledger || []), ...(wx.projection_ledger || [])];
   const endIso = all.length ? all[all.length - 1].date : wx.as_of_date;

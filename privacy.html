@@ -30,20 +30,21 @@
   <p>The server uses them to calculate the estimate and sends the result back. It does not save them, and the app does not write them to its logs.</p>
 
   <h2>What stays in your browser</h2>
-  <p>Your settings and budget are saved in your own browser (local storage) so the page remembers them next time. They never leave your device except to calculate an estimate. To remove them, clear this site's data in your browser settings.</p>
+  <p>Your settings and budget, and the weather for up to 30 minutes, are saved in your own browser (local storage) so the page remembers them next time. They never leave your device except to calculate an estimate. To remove them, clear this site's data in your browser settings.</p>
   <p>We do not use cookies.</p>
 
   <h2>Hosting and server logs</h2>
   <p>The site is hosted by Render Services, Inc. in the United States. Like most hosts, Render keeps standard server logs of each request: IP address, browser type, time and the page requested. They are used to run and secure the service, and we do not use them to identify anyone. How long Render keeps them is set by <a href="https://render.com/privacy" rel="noopener">Render's privacy policy</a>.</p>
 
   <h2>Weather data</h2>
-  <p>Our server requests weather for your region (Seoul, Gyeonggi or Incheon, as a city-level location) from <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a>. Nothing about you is included in that request.</p>
+  <p>Your browser loads the weather for your region directly from <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a>, a free weather service, and sends it to our server along with your settings. The request contains only your region's city-level location (Seoul, Gyeonggi or Incheon); no cookies or referrer are sent with it. Like any website, Open-Meteo receives your IP address when your browser connects; see <a href="https://open-meteo.com/en/terms" rel="noopener">Open-Meteo's terms and privacy policy</a>. Your browser keeps the weather for up to 30 minutes to avoid repeat requests.</p>
+  <p>If that doesn't work, our server requests the same weather itself, again with only the region.</p>
 
   <h2>Share links</h2>
   <p>"Copy link" puts your current settings into the link it creates. Anyone you send it to can see those settings. "Copy summary" copies text to your clipboard; nothing is sent anywhere.</p>
 
   <h2>No third-party trackers</h2>
-  <p>The page loads its fonts and scripts from this site only. It does not contact Google, advertising networks or analytics services from your browser.</p>
+  <p>The page loads its fonts and scripts from this site only. Apart from the weather request to Open-Meteo described above, your browser does not contact any other service: no Google, advertising networks or analytics.</p>
 
   <h2>Your choices</h2>
   <p>Because we don't store what you enter, there is nothing of yours for us to look up, correct or delete beyond the hosting logs described above. If you have a question or a request about your information, contact us below.</p>
@@ -64,13 +65,14 @@
   <h2>1. 처리하는 정보와 목적</h2>
   <p><b>계산 입력값:</b> 지역, 검침일, 청구 일수, 주거 형태, 면적, 거주 인원, 채광·층, 조리 방식, 보일러 설정과 스케줄, 그리고 입력하신 경우 계량기 사용량, 요금 단가, 예산. 예상 요금을 계산하기 위해서만 서버로 전송되며, 개인을 식별할 수 있는 정보가 아닙니다.</p>
   <p><b>자동으로 생성되는 정보:</b> 서비스 접속 시 호스팅 서버에 접속 IP 주소, 브라우저 종류, 접속 일시, 요청한 주소가 기록됩니다. 서비스 운영과 보안 목적으로만 쓰이며, 개인을 식별하는 데 사용하지 않습니다.</p>
+  <p><b>날씨 자료:</b> 이용자의 브라우저가 <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a>에서 지역 날씨를 직접 받아, 설정값과 함께 서버로 보냅니다.</p>
   <p>이름, 연락처, 이메일 등은 수집하지 않습니다.</p>
 
   <h2>2. 보유 기간과 파기</h2>
   <p>계산 입력값은 계산 결과를 돌려준 즉시 서버에서 사라지며, 따로 저장하거나 로그에 남기지 않습니다. 서버 접속 기록은 호스팅 업체(Render)의 정책에 따라 보관 후 삭제됩니다.</p>
 
   <h2>3. 브라우저에 저장되는 정보</h2>
-  <p>다음 방문 때 설정을 기억하기 위해, 설정과 예산은 이용자의 브라우저(로컬 스토리지)에만 저장됩니다. 브라우저 설정에서 이 사이트의 데이터를 삭제하면 지워집니다. 쿠키는 사용하지 않습니다.</p>
+  <p>다음 방문 때 설정을 기억하기 위해, 설정과 예산, 그리고 최대 30분간의 날씨 자료는 이용자의 브라우저(로컬 스토리지)에만 저장됩니다. 브라우저 설정에서 이 사이트의 데이터를 삭제하면 지워집니다. 쿠키는 사용하지 않습니다.</p>
 
   <h2>4. 제3자 제공</h2>
   <p>개인정보를 제3자에게 제공하지 않습니다.</p>
@@ -86,13 +88,13 @@
     <li><b>보유 기간:</b> Render의 정책에 따름</li>
   </ul>
   <p>이전을 원하지 않으시면 서비스 이용을 중단하시면 됩니다.</p>
-  <p>날씨 정보는 서버가 <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a>에 지역(서울·경기·인천의 도시 단위 위치)만으로 요청하며, 이용자에 관한 정보는 전달되지 않습니다.</p>
+  <p><b>날씨 서비스 직접 접속:</b> 날씨 정보는 이용자의 브라우저가 <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a>에 직접 요청합니다. 요청에는 지역(서울·경기·인천의 도시 단위 위치)만 담기며 쿠키나 리퍼러는 보내지 않습니다. 다만 일반적인 웹사이트 접속과 마찬가지로 Open-Meteo는 이용자의 접속 IP 주소를 알게 됩니다(<a href="https://open-meteo.com/en/terms" rel="noopener">Open-Meteo 약관 및 개인정보 처리방침</a>). 이는 서비스 운영자가 개인정보를 제공하는 것이 아니라 이용자의 브라우저가 해당 서비스에 직접 접속하는 것입니다. 브라우저가 날씨를 받지 못한 경우에는 서버가 지역 정보만으로 대신 요청합니다.</p>
 
   <h2>6. 공유 링크</h2>
   <p>"링크 복사"로 만든 링크에는 현재 설정값이 담겨 있어, 링크를 받은 사람이 그 설정을 볼 수 있습니다. "요약 복사"는 클립보드에 글을 복사할 뿐 어디에도 전송하지 않습니다.</p>
 
   <h2>7. 외부 추적 없음</h2>
-  <p>글꼴과 스크립트는 모두 이 사이트에서만 불러오며, 이용자의 브라우저에서 구글, 광고 네트워크, 분석 서비스로 요청을 보내지 않습니다.</p>
+  <p>글꼴과 스크립트는 모두 이 사이트에서만 불러옵니다. 위 5항의 Open-Meteo 날씨 요청 외에는 이용자의 브라우저가 구글, 광고 네트워크, 분석 서비스 등 다른 곳으로 요청을 보내지 않습니다.</p>
 
   <h2>8. 이용자의 권리</h2>
   <p>이용자는 개인정보의 열람, 정정, 삭제, 처리 정지를 요구할 수 있습니다. 다만 서비스는 입력값을 저장하지 않으므로, 위 5항의 호스팅 기록 외에 조회하거나 삭제할 정보가 없습니다. 요청은 아래 문의처로 보내 주세요.</p>

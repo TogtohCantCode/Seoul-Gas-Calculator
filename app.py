@@ -789,7 +789,7 @@ def estimate_gas_bill(payload: Optional[dict[str, Any]] = None) -> dict[str, Any
 
     baseline_per_person = 0.16 if stove_type == "induction" else 0.22
 
-    weather_info = fetch_seoul_weather_range(data.get("billing_start_date"), region=region)
+    weather_info = fetch_seoul_weather_range(data.get("billing_start_date"), region=region, client_rows=data.get("client_weather"))
     daily_weather = weather_info["daily"]
 
     meter_m3_to_date = _safe_float(data.get("meter_m3_to_date"), default=0.0, min_val=0.0, max_val=5000.0)
@@ -1063,6 +1063,7 @@ def estimate_gas_bill(payload: Optional[dict[str, Any]] = None) -> dict[str, Any
             "weather_error": weather_info.get("weather_error"),
             "weather_stale": weather_info.get("weather_stale", False),
             "weather_fetched_at": weather_info.get("weather_fetched_at"),
+            "weather_via": weather_info.get("weather_via"),
             "accrued_to_date_m3": round(accrued_to_date_m3, 2),
             "accrued_to_date_krw": accrued_to_date_billing["total_bill_krw"],
             "daily_ledger": daily_ledger,
