@@ -1143,6 +1143,18 @@ def index_ko():
     return send_from_directory(BASE_DIR, "index.html")
 
 
+@app.get("/privacy")
+@app.get("/ko/privacy")
+def privacy():
+    return send_from_directory(BASE_DIR, "privacy.html")
+
+
+@app.get("/terms")
+@app.get("/ko/terms")
+def terms():
+    return send_from_directory(BASE_DIR, "terms.html")
+
+
 @app.post("/api/estimate")
 def api_estimate():
     return jsonify(estimate_gas_bill(_request_payload()))
