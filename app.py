@@ -1060,6 +1060,9 @@ def estimate_gas_bill(payload: Optional[dict[str, Any]] = None) -> dict[str, Any
             "cumulative_hdd": weather_info["cumulative_hdd"],
             "source": weather_info["source"],
             "forecast_live": weather_info.get("forecast_live", False),
+            "weather_error": weather_info.get("weather_error"),
+            "weather_stale": weather_info.get("weather_stale", False),
+            "weather_fetched_at": weather_info.get("weather_fetched_at"),
             "accrued_to_date_m3": round(accrued_to_date_m3, 2),
             "accrued_to_date_krw": accrued_to_date_billing["total_bill_krw"],
             "daily_ledger": daily_ledger,
@@ -1141,6 +1144,18 @@ def index():
 @app.get("/ko")
 def index_ko():
     return send_from_directory(BASE_DIR, "index.html")
+
+
+@app.get("/privacy")
+@app.get("/ko/privacy")
+def privacy():
+    return send_from_directory(BASE_DIR, "privacy.html")
+
+
+@app.get("/terms")
+@app.get("/ko/terms")
+def terms():
+    return send_from_directory(BASE_DIR, "terms.html")
 
 
 @app.post("/api/estimate")

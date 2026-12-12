@@ -5,7 +5,8 @@ import logging
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import date, datetime, timedelta
+import time
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Optional
 
 logging.basicConfig(level=logging.INFO)
@@ -47,12 +48,28 @@ MONTHLY_FALLBACK_WIND_KMH = {
     12: 14.5,
 }
 
-_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
-CACHE_TTL_SECONDS = 1800  # 30 minutes
+# Korea has no daylight saving time, so a fixed UTC+9 offset is exact.
+KST = timezone(timedelta(hours=9))
+
+# One raw Open-Meteo response per region, shared by every request: (fetched_at, rows).
+_RAW: dict[str, tuple[float, list[dict[str, Any]]]] = {}
+# After a failed fetch, wait before asking again: region -> (retry_after_ts, reason).
+_FAILED: dict[str, tuple[float, str]] = {}
+CACHE_TTL_SECONDS = 1800        # refresh live weather every 30 minutes
+STALE_OK_SECONDS = 24 * 3600    # if a refresh fails, keep serving data up to a day old
+RETRY_AFTER_SECONDS = 300       # after a failure, don't hit Open-Meteo again for 5 minutes
+PAST_DAYS = 60                  # covers the 45-day billing window plus slack
+FORECAST_DAYS = 14
+FETCH_TIMEOUT = 10.0
+
+
+def seoul_today() -> date:
+    """Today's date in Korea, whatever timezone the server runs in."""
+    return datetime.now(KST).date()
 
 
 def resolve_billing_start_date(raw_start: Any, today: Optional[date] = None) -> date:
-    ref_today = today or date.today()
+    ref_today = today or seoul_today()
     if isinstance(raw_start, date) and not isinstance(raw_start, datetime):
         start_dt = raw_start
     elif isinstance(raw_start, str) and raw_start.strip():
@@ -141,84 +158,112 @@ def _parse_open_meteo_daily(payload: Any, source_label: str) -> list[dict[str, A
     return rows
 
 
+def _fetch_region(region: str) -> tuple[Optional[list[dict[str, Any]]], Optional[str]]:
+    """Fetch PAST_DAYS of history plus the forecast for one region. Returns (rows, error)."""
+    lat, lon = REGION_COORDS[region]
+    params = urllib.parse.urlencode({
+        "latitude": lat,
+        "longitude": lon,
+        "past_days": PAST_DAYS,
+        "forecast_days": FORECAST_DAYS,
+        "daily": "temperature_2m_mean,temperature_2m_min,temperature_2m_max,wind_speed_10m_max",
+        "timezone": "Asia/Seoul",
+    })
+    url = f"https://api.open-meteo.com/v1/forecast?{params}"
+    req = urllib.request.Request(url, headers={"User-Agent": "SeoulGasCalculator/5.0 (+https://github.com/TogtohCantCode/Seoul-Gas-Calculator)"})
+    error = "unknown"
+    for attempt in range(2):
+        try:
+            with urllib.request.urlopen(req, timeout=FETCH_TIMEOUT) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+            rows = _parse_open_meteo_daily(payload, "live")
+            if rows:
+                return rows, None
+            error = "empty response"
+        except urllib.error.HTTPError as e:
+            error = f"HTTP {e.code}"
+            if e.code == 429 or 400 <= e.code < 500:
+                break  # rate limited or bad request: retrying now won't help
+        except urllib.error.URLError as e:
+            error = "timeout" if "timed out" in str(e.reason) else f"network error ({type(e.reason).__name__})"
+        except TimeoutError:
+            error = "timeout"
+        except (ValueError, OSError) as e:
+            error = f"{type(e).__name__}"
+        if attempt == 0:
+            time.sleep(0.5)
+    logger.error("Open-Meteo fetch failed for %s: %s", region, error)
+    return None, error
+
+
+def _region_rows(region: str) -> tuple[Optional[list[dict[str, Any]]], Optional[str], bool]:
+    """Cached rows for a region: (rows, error, stale). Fetches at most once per TTL, and
+    after a failure waits RETRY_AFTER_SECONDS before trying again."""
+    now = time.time()
+    cached = _RAW.get(region)
+    if cached and now - cached[0] < CACHE_TTL_SECONDS:
+        return cached[1], None, False
+
+    failed = _FAILED.get(region)
+    if failed and now < failed[0]:
+        error = failed[1]
+    else:
+        rows, error = _fetch_region(region)
+        if rows:
+            _RAW[region] = (now, rows)
+            _FAILED.pop(region, None)
+            return rows, None, False
+        _FAILED[region] = (now + RETRY_AFTER_SECONDS, error or "unknown")
+
+    if cached and now - cached[0] < STALE_OK_SECONDS:
+        return cached[1], error, True  # serve the last good data rather than averages
+    return None, error, False
+
+
 def fetch_seoul_weather_range(
     raw_start_date: Any,
     region: str = "seoul",
     today: Optional[date] = None,
 ) -> dict[str, Any]:
-    end_dt = today or date.today()
+    end_dt = today or seoul_today()
     start_dt = resolve_billing_start_date(raw_start_date, today=end_dt)
     clean_region = region if region in REGION_COORDS else "seoul"
-    lat, lon = REGION_COORDS[clean_region]
-    cache_key = f"v4:{clean_region}:{start_dt.isoformat()}:{end_dt.isoformat()}"
 
-    now_ts = datetime.now().timestamp()
-    cached = _CACHE.get(cache_key)
-    if cached and (now_ts - cached[0]) < CACHE_TTL_SECONDS:
-        return cached[1]
-
-    days_diff = (end_dt - start_dt).days + 1
-    past_days = max(1, min(92, days_diff))
-
-    # Unified API call for both past history and 14-day future forecast
-    params = urllib.parse.urlencode({
-        "latitude": lat,
-        "longitude": lon,
-        "past_days": past_days,
-        "forecast_days": 14,
-        "daily": "temperature_2m_mean,temperature_2m_min,temperature_2m_max,wind_speed_10m_max",
-        "timezone": "Asia/Seoul",
-    })
-    url = f"https://api.open-meteo.com/v1/forecast?{params}"
+    rows, error, stale = _region_rows(clean_region)
+    start_iso, end_iso = start_dt.isoformat(), end_dt.isoformat()
 
     daily_rows: list[dict[str, Any]] = []
     forecast_rows: list[dict[str, Any]] = []
     source = "live_open_meteo"
-    forecast_live = False
-
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": "SeoulGasCalculator/4.0"})
-        with urllib.request.urlopen(req, timeout=5.0) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-
-        parsed_all = _parse_open_meteo_daily(payload, "live")
-        if parsed_all:
-            # Filter past/current rows (start_dt <= date <= end_dt)
-            daily_rows = [r for r in parsed_all if start_dt.isoformat() <= r["date"] <= end_dt.isoformat()]
-            # Filter future rows (date > end_dt)
-            forecast_rows = [r for r in parsed_all if r["date"] > end_dt.isoformat()]
-            forecast_live = len(forecast_rows) > 0
-        else:
-            logger.warning("Empty response parsed from Open-Meteo, falling back to static series.")
-            daily_rows = _fallback_series(start_dt, end_dt)
-            source = "fallback"
-    except Exception as e:
-        logger.error(f"Error fetching from Open-Meteo: {e}")
-        daily_rows = _fallback_series(start_dt, end_dt)
-        source = "fallback"
-
+    if rows:
+        daily_rows = [r for r in rows if start_iso <= r["date"] <= end_iso]
+        forecast_rows = [r for r in rows if r["date"] > end_iso]
     if not daily_rows:
         daily_rows = _fallback_series(start_dt, end_dt)
+        forecast_rows = []
+        source = "fallback"
 
     temps = [row["avg_temp_c"] for row in daily_rows]
     winds = [row["wind_kmh"] for row in daily_rows]
     elapsed_avg_temp = round(sum(temps) / max(1, len(temps)), 1)
     elapsed_avg_wind = round(sum(winds) / max(1, len(winds)), 1)
-    hdds = [max(0.0, 18.0 - t) for t in temps]
-    cumulative_hdd = round(sum(hdds), 1)
+    cumulative_hdd = round(sum(max(0.0, 18.0 - t) for t in temps), 1)
 
-    result = {
+    fetched_at = _RAW.get(clean_region, (None,))[0]
+    return {
         "region": clean_region,
-        "billing_start_date": start_dt.isoformat(),
-        "as_of_date": end_dt.isoformat(),
+        "billing_start_date": start_iso,
+        "as_of_date": end_iso,
         "days_tracked": len(daily_rows),
         "elapsed_avg_temp_c": elapsed_avg_temp,
         "elapsed_avg_wind_kmh": elapsed_avg_wind,
         "cumulative_hdd": cumulative_hdd,
         "source": source,
-        "forecast_live": forecast_live,
+        "forecast_live": bool(forecast_rows),
         "forecast_daily": forecast_rows,
         "daily": daily_rows,
+        # Why live weather is missing or old (short, safe to show), and when it was fetched.
+        "weather_error": error if (source == "fallback" or stale) else None,
+        "weather_stale": stale,
+        "weather_fetched_at": datetime.fromtimestamp(fetched_at, KST).isoformat(timespec="minutes") if fetched_at else None,
     }
-    _CACHE[cache_key] = (now_ts, result)
-    return result

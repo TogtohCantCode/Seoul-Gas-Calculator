@@ -51,6 +51,7 @@ const I18N = {
     skip: "Skip to details", brand: "Seoul Gas Calculator", copyLink: "Copy link", copySummary: "Copy summary",
     thisCycle: "This cycle", projected: "Projected bill", soFar: "spent so far", perDay: "a day", usage: "of gas",
     editHome: "Edit home and boiler", done: "Done", hSplit: "Where the gas goes",
+    privacyLink: "Privacy", termsLink: "Terms", weatherCredit: "Weather data by Open-Meteo.com",
     budget: "Budget for this cycle (₩)",
     kRecorded: "Recorded", kForecast: "Forecast", kAverage: "Seasonal average", kCost: "Bill so far",
     errLoad: "Couldn't reach the server.", retry: "Try again",
@@ -94,6 +95,7 @@ const I18N = {
     skip: "상세 정보로 건너뛰기", brand: "서울 도시가스 계산기", copyLink: "링크 복사", copySummary: "요약 복사",
     thisCycle: "이번 주기", projected: "예상 요금", soFar: "지금까지", perDay: "하루 평균", usage: "예상 사용량",
     editHome: "집 · 보일러 설정", done: "완료", hSplit: "가스가 쓰이는 곳",
+    privacyLink: "개인정보 처리방침", termsLink: "이용약관", weatherCredit: "날씨 자료: Open-Meteo.com",
     budget: "이번 주기 예산 (원)",
     kRecorded: "실측", kForecast: "예보", kAverage: "평년값", kCost: "누적 요금",
     errLoad: "서버에 연결할 수 없습니다.", retry: "다시 시도",
@@ -178,6 +180,8 @@ function setLanguage(next, { push = true } = {}) {
     if (typeof v === "string") n.textContent = v;
   });
   document.title = t("brand");
+  $("link-privacy").href = lang === "ko" ? "/ko/privacy" : "/privacy";
+  $("link-terms").href = lang === "ko" ? "/ko/terms" : "/terms";
   if (push) {
     const path = lang === "ko" ? "/ko" : "/";
     if (location.pathname !== path) history.replaceState(null, "", path + location.search);
@@ -365,6 +369,10 @@ function render(d) {
   const live = wx.source !== "fallback";
   $("source").className = "source " + (live ? "live" : "fallback");
   $("source-text").textContent = `${live ? t("live") : t("fallback")} · ${fmtDate(wx.as_of_date)}`;
+  // Hover the source label to see why live weather is missing or which fetch it came from.
+  $("source").title = wx.weather_error
+    ? `Open-Meteo: ${wx.weather_error}${wx.weather_stale ? " (showing last good data)" : ""}`
+    : wx.weather_fetched_at ? `Open-Meteo, fetched ${wx.weather_fetched_at}` : "";
 
   const all = [...(wx.daily_ledger || []), ...(wx.projection_ledger || [])];
   const endIso = all.length ? all[all.length - 1].date : wx.as_of_date;
