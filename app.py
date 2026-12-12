@@ -4,7 +4,7 @@ import os
 from datetime import date, timedelta
 from typing import Any, Optional
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, request, send_from_directory
 
 from ml_model import ML_ENGINE, daily_hdd
 from weather_tracker import (
@@ -14,10 +14,12 @@ from weather_tracker import (
 )
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+# Only the static/ folder is public. Serving BASE_DIR would expose the source
+# code, .git, backups and other private files to anyone who guesses a path.
 app = Flask(
     __name__,
-    static_folder=BASE_DIR,
-    static_url_path="",
+    static_folder=os.path.join(BASE_DIR, "static"),
+    static_url_path="/static",
 )
 
 # 2026 Residential City Gas Tariffs (주택용 취사·난방 단가, VAT excluded)
@@ -316,6 +318,7 @@ def _build_forecast_action_plan(
 
     # 1. Detect incoming cold snap or sub-zero overnight lows
     freeze_days = [d for d in seven_days if d["min_c"] <= 0.0]
+    deep_freeze_days = [d for d in seven_days if d["min_c"] <= -5.0]
     biggest_drop = 0.0
     drop_day: Optional[dict[str, Any]] = None
     for idx in range(1, len(seven_days)):
@@ -324,7 +327,23 @@ def _build_forecast_action_plan(
             biggest_drop = drop
             drop_day = seven_days[idx]
 
-    if freeze_days:
+    if deep_freeze_days:
+        first_df = deep_freeze_days[0]
+        lowest_d = min(deep_freeze_days, key=lambda x: x["min_c"])
+        actions.append({
+            "badge_en": f"DEEP FREEZE · {first_df['day_en']} ({first_df['date']})",
+            "badge_ko": f"강추위 경보 · {first_df['day_ko']} ({first_df['date']})",
+            "tone": "cold",
+            "text_en": (
+                f"Severe cold expected with lows of {lowest_d['min_c']:.0f}°C. "
+                "Open your faucets to a thin drip (pencil-lead thickness) and keep bathroom doors open to prevent pipe freezing."
+            ),
+            "text_ko": (
+                f"최저 {lowest_d['min_c']:.0f}°C의 강추위가 예보되었습니다. "
+                "수돗물을 아주 가늘게(연필심 두께) 흐르게 하고, 욕실 문을 열어두어 배관 동파를 적극적으로 예방하세요."
+            ),
+        })
+    elif freeze_days:
         first_f = freeze_days[0]
         lowest_d = min(freeze_days, key=lambda x: x["min_c"])
         actions.append({
@@ -333,11 +352,11 @@ def _build_forecast_action_plan(
             "tone": "cold",
             "text_en": (
                 f"Overnight lows drop to {lowest_d['min_c']:.0f}°C starting {first_f['day_en']}. "
-                "Don't turn the boiler off when leaving—hold an 18.5°C setback and keep power plugged in for pipe freeze protection."
+                "Set boiler to 18.5°C-20°C when leaving. Never power off the boiler to avoid frozen internal heat exchangers."
             ),
             "text_ko": (
                 f"{first_f['day_ko']}요일({first_f['date']})부터 최저 {lowest_d['min_c']:.0f}°C까지 떨어집니다. "
-                "단기 외출 시 보일러를 끄지 말고 18.5°C 미온 유지로 설정하고, 동파 방지를 위해 전원 코드를 절대 뽑지 마세요."
+                "외출 시 18.5~20°C로 유지하고, 보일러 전원은 절대 끄지 마세요. 내부 열교환기 파손의 원인이 됩니다."
             ),
         })
     elif biggest_drop >= 4.0 and drop_day is not None:
@@ -346,12 +365,12 @@ def _build_forecast_action_plan(
             "badge_ko": f"기온 급강하 · {drop_day['day_ko']} ({drop_day['date']})",
             "tone": "cold",
             "text_en": (
-                f"Temperatures drop {biggest_drop:.1f}°C on {drop_day['day_en']} (low {drop_day['min_c']:.0f}°C). "
-                "Close curtains right at sunset (~17:15) to trap daytime floor warmth."
+                f"Temperatures drop {biggest_drop:.1f}°C on {drop_day['day_en']}. "
+                "Heat loss will increase sharply. Check window seals and close curtains early to retain floor heat."
             ),
             "text_ko": (
-                f"{drop_day['day_ko']}요일({drop_day['date']})에 기온이 {biggest_drop:.1f}°C 급락합니다(최저 {drop_day['min_c']:.0f}°C). "
-                "해 지는 오후 5시 15분경 커튼을 미리 쳐두면 낮 동안 데워진 바닥 온기를 오래 지킬 수 있습니다."
+                f"{drop_day['day_ko']}요일({drop_day['date']})에 기온이 {biggest_drop:.1f}°C 급락합니다. "
+                "열 손실이 커지므로 창문 틈새를 점검하고, 해 지기 전 커튼을 미리 쳐서 실내 온기를 보호하세요."
             ),
         })
 
@@ -1004,12 +1023,12 @@ def estimate_gas_bill(payload: Optional[dict[str, Any]] = None) -> dict[str, Any
 
 @app.get("/")
 def index():
-    return app.send_static_file("index.html")
+    return send_from_directory(BASE_DIR, "index.html")
 
 
 @app.get("/ko")
 def index_ko():
-    return app.send_static_file("index.html")
+    return send_from_directory(BASE_DIR, "index.html")
 
 
 @app.post("/api/estimate")

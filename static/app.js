@@ -565,7 +565,7 @@ const fmtDay = (dateStr) => {
   }
 };
 
-function renderWeatherChart(dailyLedger) {
+function renderWeatherChart(dailyLedger, forecastDays = []) {
   const svg = el("temp-chart");
   if (!Array.isArray(dailyLedger) || dailyLedger.length === 0) {
     svg.innerHTML = "";
@@ -575,24 +575,62 @@ function renderWeatherChart(dailyLedger) {
   const innerW = w - padX * 2;
   const innerH = h - padY * 2;
 
-  const temps = dailyLedger.map((d) => Number(d.avg_temp_c));
+  const combined = [
+    ...dailyLedger.map(d => ({ date: d.date, temp: Number(d.avg_temp_c), type: 'past' })),
+    ...forecastDays.map(d => ({ date: d.full_date, temp: Number(d.avg_c), type: 'future' }))
+  ];
+
+  const temps = combined.map((d) => d.temp);
   const minT = Math.min(-10, Math.floor(Math.min(...temps) - 2));
   const maxT = Math.max(15, Math.ceil(Math.max(...temps) + 2));
 
   const xFor = (i) =>
-    dailyLedger.length === 1 ? padX + innerW / 2 : padX + (i / (dailyLedger.length - 1)) * innerW;
+    combined.length === 1 ? padX + innerW / 2 : padX + (i / (combined.length - 1)) * innerW;
   const yFor = (t) => padY + innerH - ((t - minT) / Math.max(1, maxT - minT)) * innerH;
 
-  const pts = dailyLedger.map((d, i) => ({
+  const pts = combined.map((d, i) => ({
     x: xFor(i),
-    y: yFor(Number(d.avg_temp_c)),
+    y: yFor(d.temp),
     d,
   }));
 
-  const linePath = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
-  const areaPath = `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${(padY + innerH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padY + innerH).toFixed(1)} Z`;
+  const pastPts = pts.filter(p => p.d.type === 'past');
+  const futurePts = pts.filter(p => p.d.type === 'future');
 
-  // Crosshair elements
+  let pathsHtml = '';
+
+  // Past path
+  if (pastPts.length > 0) {
+    const linePath = pastPts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
+    const areaPath = `${linePath} L ${pastPts[pastPts.length - 1].x.toFixed(1)} ${(padY + innerH).toFixed(1)} L ${pastPts[0].x.toFixed(1)} ${(padY + innerH).toFixed(1)} Z`;
+    pathsHtml += `<path d="${areaPath}" fill="url(#wxGrad)" />`;
+    pathsHtml += `<path d="${linePath}" fill="none" stroke="var(--p-action)" stroke-width="2.2" />`;
+  }
+
+  // Future path (dashed)
+  if (futurePts.length > 0) {
+    const lastPast = pastPts[pastPts.length - 1];
+    const linePath = [lastPast, ...futurePts].map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
+    pathsHtml += `<path d="${linePath}" fill="none" stroke="var(--p-action)" stroke-width="2.2" stroke-dasharray="4 4" opacity="0.6" />`;
+  }
+
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="wxGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--p-action)" stop-opacity="0.28" />
+        <stop offset="100%" stop-color="var(--p-action)" stop-opacity="0.02" />
+      </linearGradient>
+    </defs>
+    <line x1="${padX}" y1="${padY + innerH}" x2="${w - padX}" y2="${padY + innerH}" stroke="var(--p-border)" stroke-width="1" />
+    ${pathsHtml}
+    ${pts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.5" fill="${p.d.type === 'past' ? 'var(--p-action)' : 'var(--p-surface)'}" stroke="var(--p-action)" stroke-width="1" />`).join("")}
+    <text x="${padX}" y="${h - 4}" fill="var(--p-muted)" font-family="var(--font-mono)" font-size="9">${combined[0].date.slice(5)}</text>
+    <text x="${w - padX}" y="${h - 4}" text-anchor="end" fill="var(--p-muted)" font-family="var(--font-mono)" font-size="9">${combined[combined.length - 1].date.slice(5)}</text>
+    <line x1="${xFor(pastPts.length - 1)}" y1="${padY}" x2="${xFor(pastPts.length - 1)}" y2="${padY + innerH}" stroke="#f44336" stroke-width="1" stroke-dasharray="2 2" />
+    <text x="${xFor(pastPts.length - 1)}" y="${padY - 4}" text-anchor="middle" fill="#f44336" font-family="var(--font-mono)" font-size="8" font-weight="700">TODAY</text>
+  `;
+
+  // Re-add hover elements
   const crosshair = document.createElementNS('http://www.w3.org/2000/svg', 'line');
   crosshair.setAttribute('stroke', 'var(--p-action)');
   crosshair.setAttribute('stroke-width', '1.5');
@@ -616,79 +654,34 @@ function renderWeatherChart(dailyLedger) {
   hoverText.style.display = 'none';
   svg.appendChild(hoverText);
 
-  let hoverX = null;
-  let hoverY = null;
-  let hoverTimeout = null;
-
-  const showHover = (x, y, pointIdx) => {
-    clearTimeout(hoverTimeout);
-    hoverX = x;
-    hoverY = y;
-    const point = pts[pointIdx];
-    if (!point) return;
-
-    // Show crosshair
-    crosshair.setAttribute('x1', x);
-    crosshair.setAttribute('x2', x);
-    crosshair.setAttribute('y1', padY);
-    crosshair.setAttribute('y2', padY + innerH);
-    crosshair.style.opacity = '1';
-
-    // Show hover circle
-    hoverCircle.setAttribute('cx', x);
-    hoverCircle.setAttribute('cy', y);
-    hoverCircle.style.opacity = '1';
-
-    // Show tooltip text
-    hoverText.setHTML ? hoverText.innerHTML = `<tspan>${fmtDay(point.d.date)}</tspan><tspan>${Number(point.d.avg_temp_c).toFixed(1)}°C</tspan>` : hoverText.textContent = `${fmtDay(point.d.date)}: ${Number(point.d.avg_temp_c).toFixed(1)}°C`;
-    hoverText.setAttribute('x', x);
-    hoverText.setAttribute('y', y - 8);
-    hoverText.style.display = 'block';
-  };
-
-  const hideHover = () => {
-    clearTimeout(hoverTimeout);
-    crosshair.style.opacity = '0';
-    hoverCircle.style.opacity = '0';
-    hoverText.style.display = 'none';
-  };
-
-  const move = e => {
+  svg.addEventListener('pointermove', e => {
     const r = svg.getBoundingClientRect();
     if (r.width === 0) return;
     const coord = e.clientX - r.left;
-    const idx = Math.round(coord / r.width * (dailyLedger.length - 1));
-    if (idx >= 0 && idx < dailyLedger.length) {
+    const idx = Math.round(coord / r.width * (combined.length - 1));
+    if (idx >= 0 && idx < combined.length) {
       const pt = pts[idx];
-      const x = pt.x;
-      const y = pt.y;
-      showHover(x, y, idx);
-    } else {
-      hideHover();
+      crosshair.setAttribute('x1', pt.x);
+      crosshair.setAttribute('x2', pt.x);
+      crosshair.setAttribute('y1', padY);
+      crosshair.setAttribute('y2', padY + innerH);
+      crosshair.style.opacity = '1';
+      hoverCircle.setAttribute('cx', pt.x);
+      hoverCircle.setAttribute('cy', pt.y);
+      hoverCircle.style.opacity = '1';
+      hoverText.textContent = `${pt.d.date.slice(5)}: ${pt.d.temp.toFixed(1)}°C`;
+      hoverText.setAttribute('x', pt.x);
+      hoverText.setAttribute('y', pt.y - 10);
+      hoverText.setAttribute('text-anchor', idx > combined.length / 2 ? 'end' : 'start');
+      hoverText.style.display = 'block';
     }
-  };
+  });
 
-  const leave = () => {
-    hideHover();
-  };
-
-  svg.addEventListener('pointermove', move);
-  svg.addEventListener('pointerleave', leave);
-
-  svg.innerHTML += `
-    <defs>
-      <linearGradient id="wxGrad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="var(--p-action)" stop-opacity="0.28" />
-        <stop offset="100%" stop-color="var(--p-action)" stop-opacity="0.02" />
-      </linearGradient>
-    </defs>
-    <line x1="${padX}" y1="${padY + innerH}" x2="${w - padX}" y2="${padY + innerH}" stroke="var(--p-border)" stroke-width="1" />
-    <path d="${areaPath}" fill="url(#wxGrad)" />
-    <path d="${linePath}" fill="none" stroke="var(--p-action)" stroke-width="2.2" />
-    ${pts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3" fill="var(--p-action)" />`).join("")}
-    <text x="${padX}" y="${h - 4}" fill="var(--p-muted)" font-family="var(--font-mono)" font-size="10">${dailyLedger[0].date}</text>
-    <text x="${w - padX}" y="${h - 4}" text-anchor="end" fill="var(--p-muted)" font-family="var(--font-mono)" font-size="10">${dailyLedger[dailyLedger.length - 1].date}</text>
-  `;
+  svg.addEventListener('pointerleave', () => {
+    crosshair.style.opacity = '0';
+    hoverCircle.style.opacity = '0';
+    hoverText.style.display = 'none';
+  });
 }
 
 function renderLedger(dailyLedger) {
@@ -785,7 +778,7 @@ async function runEstimate() {
 
   renderForecastPlan(data.forecast_plan);
   renderRecommendations(data);
-  renderWeatherChart(wx.daily_ledger);
+  renderWeatherChart(wx.daily_ledger, data.forecast_plan.days);
   renderLedger(wx.daily_ledger);
 }
 
