@@ -369,6 +369,10 @@ function render(d) {
   const live = wx.source !== "fallback";
   $("source").className = "source " + (live ? "live" : "fallback");
   $("source-text").textContent = `${live ? t("live") : t("fallback")} · ${fmtDate(wx.as_of_date)}`;
+  // Hover the source label to see why live weather is missing or which fetch it came from.
+  $("source").title = wx.weather_error
+    ? `Open-Meteo: ${wx.weather_error}${wx.weather_stale ? " (showing last good data)" : ""}`
+    : wx.weather_fetched_at ? `Open-Meteo, fetched ${wx.weather_fetched_at}` : "";
 
   const all = [...(wx.daily_ledger || []), ...(wx.projection_ledger || [])];
   const endIso = all.length ? all[all.length - 1].date : wx.as_of_date;
