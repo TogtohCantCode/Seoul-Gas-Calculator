@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d2340">
+<title>Seoul Gas Calculator</title>
+<meta name="description" content="See this cycle's city gas bill before it arrives: projected from real daily weather in Seoul, Gyeonggi and Incheon, with what each boiler setting costs in won.">
+<meta property="og:title" content="Seoul Gas Calculator">
+<meta property="og:description" content="This cycle's gas bill, projected from real daily weather.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='4' fill='%230d2340'/%3E%3Crect x='4' y='5' width='12' height='2.4' rx='1.2' fill='%234f9bd9'/%3E%3Crect x='4' y='8.8' width='12' height='2.4' rx='1.2' fill='%239fd3e6'/%3E%3Crect x='4' y='12.6' width='12' height='2.4' rx='1.2' fill='%23f3b562'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/fonts/wanted-sans/WantedSansVariable.css">
+<link rel="stylesheet" href="/static/app.css">
+<script>if (location.pathname === "/ko") document.documentElement.lang = "ko";</script>
+</head>
+<body>
+<a class="skip" href="#body" data-i18n="skip">Skip to details</a>
+
+<!-- ================= Broadcast header: the bill and the weather band ================= -->
+<header class="broadcast loading-first" id="cycle">
+  <div class="wrap">
+    <div class="topline">
+      <div class="brand">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="3.4" rx="1.7" fill="#4f9bd9"/><rect x="2" y="8.3" width="16" height="3.4" rx="1.7" fill="#9fd3e6"/><rect x="2" y="13.6" width="16" height="3.4" rx="1.7" fill="#f3b562"/></svg>
+        <span class="name" data-i18n="brand">Seoul Gas Calculator</span>
+      </div>
+      <span class="source" id="source"><i></i><span id="source-text">…</span></span>
+      <div class="top-actions">
+        <button type="button" class="link wide" id="btn-link" data-i18n="copyLink">Copy link</button>
+        <button type="button" class="link" id="btn-summary" data-i18n="copySummary">Copy summary</button>
+        <div class="lang" role="group" aria-label="Language">
+          <button type="button" id="lang-en" aria-pressed="true">EN</button>
+          <button type="button" id="lang-ko" aria-pressed="false">KR</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="headline">
+      <div class="lead">
+        <h1 class="cycle-line"><span data-i18n="thisCycle">This cycle</span> <span id="cycle-range"></span> · <span id="cycle-day"></span></h1>
+        <p class="bill"><span class="sr-only" data-i18n="projected">Projected bill</span><span id="bill">₩00,000</span></p>
+        <p class="sub">
+          <span><b id="so-far">₩00,000</b> <span data-i18n="soFar">spent so far</span></span>
+          <span><b id="per-day">₩0,000</b> <span data-i18n="perDay">a day</span></span>
+          <span><b id="usage">00 m³</b> <span data-i18n="usage">of gas</span></span>
+        </p>
+      </div>
+      <div class="side">
+        <label class="side-label" for="budget" data-i18n="budget">Budget for this cycle (₩)</label>
+        <div class="budget-row">
+          <input class="on-navy" type="number" id="budget" min="0" step="5000" inputmode="numeric" placeholder="100000">
+          <span class="state" id="budget-state" hidden></span>
+        </div>
+        <button type="button" class="profile" id="rail-toggle" aria-expanded="false" aria-controls="rail-body">
+          <span class="profile-line" id="profile-line"></span>
+          <span class="profile-edit"><span data-i18n="editHome">Edit home and boiler</span>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="band-wrap">
+      <svg id="band" role="img" aria-labelledby="band-title"><title id="band-title">Daily temperature and cumulative cost across the billing cycle</title></svg>
+    </div>
+    <div class="band-foot">
+      <div class="day-detail" id="day-detail" aria-live="polite"></div>
+      <div class="band-legend">
+        <span class="scale"><span>−10°</span><span class="bar" id="scale-bar"></span><span>25°</span></span>
+        <span class="key"><i></i><span data-i18n="kRecorded">Recorded</span></span>
+        <span class="key"><i class="fc"></i><span data-i18n="kForecast">Forecast</span></span>
+        <span class="key"><i class="avg"></i><span data-i18n="kAverage">Seasonal average</span></span>
+        <span class="key"><i class="line"></i><span data-i18n="kCost">Bill so far</span></span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ================= Settings drawer ================= -->
+<section class="drawer" id="rail-body" aria-labelledby="settings-h" hidden>
+  <div class="wrap">
+    <h2 class="sr-only" id="settings-h" data-i18n="settings">Your home and boiler</h2>
+    <div class="drawer-grid">
+      <div class="group">
+        <h3 data-i18n="hHome">Home</h3>
+        <div class="fields">
+          <label class="field full"><span data-i18n="preset">Start from an example</span>
+            <select id="preset">
+              <option value="" data-i18n="presetNone">Choose an example…</option>
+              <option value="oneroom" data-i18n="presetOneroom">Studio, north-facing, cold corner</option>
+              <option value="wfh" data-i18n="presetWfh">Officetel, working from home, ondol 55°</option>
+              <option value="family" data-i18n="presetFamily">Family apartment, 4 people, schedule</option>
+            </select>
+          </label>
+          <label class="field"><span data-i18n="region">Region</span>
+            <select id="region">
+              <option value="seoul" data-i18n="seoul">Seoul</option>
+              <option value="gyeonggi" data-i18n="gyeonggi">Gyeonggi</option>
+              <option value="incheon" data-i18n="incheon">Incheon</option>
+            </select>
+          </label>
+          <label class="field"><span data-i18n="cycleStart">Meter read on</span><input type="date" id="billing_start_date"></label>
+          <label class="field"><span data-i18n="housing">Housing</span>
+            <select id="building_type">
+              <option value="oneroom" data-i18n="oneroom">Studio</option>
+              <option value="officetel" data-i18n="officetel">Officetel</option>
+              <option value="villa" data-i18n="villa">Villa</option>
+              <option value="apartment" data-i18n="apartment">Apartment</option>
+            </select>
+          </label>
+          <label class="field"><span data-i18n="area">Size (pyeong)</span><input type="number" id="area_pyeong" value="8" min="2" max="120" step="1" inputmode="decimal"></label>
+          <label class="field"><span data-i18n="people">People</span>
+            <select id="household_size">
+              <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+              <option value="4">4</option><option value="5">5</option><option value="6">6+</option>
+            </select>
+          </label>
+          <label class="field"><span data-i18n="cycleDays">Days in cycle</span><input type="number" id="billing_cycle_days" value="30" min="15" max="45" step="1"></label>
+          <label class="field"><span data-i18n="exposure">Sun and floor</span>
+            <select id="orientation">
+              <option value="south" data-i18n="south">South-facing</option>
+              <option value="east_west" data-i18n="eastWest" selected>East or west</option>
+              <option value="north_ground" data-i18n="northGround">North or ground floor</option>
+            </select>
+          </label>
+          <label class="field"><span data-i18n="stove">Cooking</span>
+            <select id="stove_type">
+              <option value="gas" data-i18n="gasStove">Gas stove</option>
+              <option value="induction" data-i18n="induction">Induction</option>
+            </select>
+          </label>
+          <div class="checks full">
+            <label class="check"><input type="checkbox" id="is_top_or_corner_unit"><span data-i18n="corner">Top floor or corner</span></label>
+            <label class="check"><input type="checkbox" id="is_older_building"><span data-i18n="older">Older building</span></label>
+          </div>
+        </div>
+      </div>
+
+      <div class="group">
+        <h3 data-i18n="hBoiler">Boiler</h3>
+        <div class="seg" role="group" aria-label="Boiler mode" id="mode-seg">
+          <button type="button" data-mode="indoor_temp" aria-pressed="true" data-i18n="modeIndoor">Room temp</button>
+          <button type="button" data-mode="ondol_water" aria-pressed="false" data-i18n="modeOndol">Ondol</button>
+          <button type="button" data-mode="away" aria-pressed="false" data-i18n="modeAway">Timer</button>
+        </div>
+        <input type="hidden" id="boiler_mode" value="indoor_temp">
+
+        <div class="mode-panel" id="panel-indoor">
+          <div class="seg" role="group" aria-label="Control" id="sched-seg">
+            <button type="button" data-sched="0" aria-pressed="true" data-i18n="constant">Same all day</button>
+            <button type="button" data-sched="1" aria-pressed="false" data-i18n="schedule">By time of day</button>
+          </div>
+          <div class="range" id="panel-constant">
+            <div class="row"><label for="target_temp_c" data-i18n="targetTemp">Room temperature</label><output id="lbl-target" for="target_temp_c">22.0°C</output></div>
+            <input type="range" id="target_temp_c" min="15" max="30" step="0.5" value="22">
+          </div>
+          <div class="sched" id="panel-schedule" hidden></div>
+        </div>
+
+        <div class="mode-panel range" id="panel-ondol" hidden>
+          <div class="row"><label for="ondol_temp_c" data-i18n="waterTemp">Heating water temperature</label><output id="lbl-ondol" for="ondol_temp_c">60°C</output></div>
+          <input type="range" id="ondol_temp_c" min="40" max="80" step="1" value="60">
+        </div>
+
+        <div class="mode-panel fields" id="panel-away" hidden>
+          <label class="field"><span data-i18n="awayMin">Runs for (min)</span><input type="number" id="away_interval_min" value="20" min="10" max="60" step="5"></label>
+          <label class="field"><span data-i18n="awayEvery">Every (hours)</span><input type="number" id="away_cycle_hours" value="3" min="1" max="6" step="0.5"></label>
+        </div>
+
+        <div class="mode-panel range" id="panel-hours">
+          <div class="row"><label for="heating_hours_per_day" data-i18n="hours">Heating hours a day</label><output id="lbl-hours" for="heating_hours_per_day">12 h</output></div>
+          <input type="range" id="heating_hours_per_day" min="0" max="24" step="1" value="12">
+        </div>
+      </div>
+
+      <div class="group">
+        <h3 data-i18n="advanced">Meter reading and tariff</h3>
+        <div class="fields">
+          <label class="field full"><span data-i18n="meter">Gas used since meter read (m³)</span><input type="number" id="meter_m3_to_date" min="0" step="0.1" inputmode="decimal"></label>
+          <p class="hint full" id="calib-hint" data-i18n="meterHint">From your meter or gas app. Tunes the estimate to your home.</p>
+          <label class="field"><span data-i18n="rate">Rate (₩/MJ)</span><input type="number" id="unit_rate_krw_per_mj" step="0.0001"></label>
+          <label class="field"><span data-i18n="baseCharge">Base charge (₩)</span><input type="number" id="base_charge_krw" step="10"></label>
+          <label class="field"><span data-i18n="calorific">Heat value (MJ/m³)</span><input type="number" id="avg_calorific_mj_per_m3" step="0.01"></label>
+          <label class="field"><span data-i18n="correction">Correction factor</span><input type="number" id="correction_factor" step="0.001"></label>
+          <div class="full"><button type="button" class="btn" id="btn-reset-tariff" data-i18n="resetTariff">Use regional rates</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="drawer-foot"><button type="button" class="btn" id="btn-close-drawer" data-i18n="done">Done</button></div>
+  </div>
+</section>
+
+<!-- ================= Details: plain text in two columns ================= -->
+<main class="wrap body" id="body" tabindex="-1">
+  <div class="notice warn" id="shock" hidden></div>
+  <div class="notice bad" id="error" role="alert" hidden><span data-i18n="errLoad">Couldn't reach the server.</span><button type="button" class="btn" id="btn-retry" data-i18n="retry">Try again</button></div>
+
+  <div class="columns">
+    <div class="col">
+      <section aria-labelledby="save-h">
+        <div class="sec-h"><h2 id="save-h" data-i18n="hSavings">Ways to save this cycle</h2><span class="save-total" id="save-total"></span></div>
+        <ol class="tips" id="tips"></ol>
+      </section>
+      <section aria-labelledby="sens-h">
+        <div class="sec-h"><h2 id="sens-h" data-i18n="hSens">Bill at each setting</h2><span class="meta" id="sens-meta"></span></div>
+        <div class="sens" id="sens" role="group" aria-labelledby="sens-h"></div>
+        <p class="note" id="sens-note"></p>
+      </section>
+      <section aria-labelledby="split-h">
+        <div class="sec-h"><h2 id="split-h" data-i18n="hSplit">Where the gas goes</h2></div>
+        <div class="split">
+          <div class="bar"><i id="split-heat" style="background:#da6a32;width:0"></i><i id="split-hw" style="background:#3a80c8;width:0"></i></div>
+          <p class="split-legend"><span id="lg-heat"></span><span id="lg-hw"></span></p>
+          <p class="note" id="lg-bill"></p>
+        </div>
+      </section>
+    </div>
+    <div class="col">
+      <section aria-labelledby="week-h">
+        <div class="sec-h"><h2 id="week-h" data-i18n="hWeek">This week's weather advice</h2><span class="meta" id="week-meta"></span></div>
+        <ul class="advice" id="advice"></ul>
+      </section>
+      <section aria-labelledby="log-h">
+        <div class="sec-h"><h2 id="log-h" data-i18n="hLog">Daily log</h2><button type="button" class="link-ink" id="btn-csv" data-i18n="csv">Download CSV</button></div>
+        <div class="log"><table>
+          <thead><tr><th data-i18n="thDate">Date</th><th data-i18n="thTemp">Temp</th><th data-i18n="thWind">Wind</th><th data-i18n="thGas">Gas</th><th data-i18n="thCost">Cost</th></tr></thead>
+          <tbody id="log"></tbody>
+        </table></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer class="wrap foot" data-i18n="foot">Estimates from a heating model and Open-Meteo weather, not a bill from your gas company. Default rates may be out of date; enter the ones on your latest bill under “Meter reading and tariff”.</footer>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
