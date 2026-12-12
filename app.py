@@ -4,7 +4,7 @@ import os
 from datetime import date, timedelta
 from typing import Any, Optional
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, request, send_from_directory
 
 from ml_model import ML_ENGINE, daily_hdd
 from weather_tracker import (
@@ -14,10 +14,12 @@ from weather_tracker import (
 )
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+# Only the static/ folder is public. Serving BASE_DIR would expose the source
+# code, .git, backups and other private files to anyone who guesses a path.
 app = Flask(
     __name__,
-    static_folder=BASE_DIR,
-    static_url_path="",
+    static_folder=os.path.join(BASE_DIR, "static"),
+    static_url_path="/static",
 )
 
 # 2026 Residential City Gas Tariffs (주택용 취사·난방 단가, VAT excluded)
@@ -316,6 +318,7 @@ def _build_forecast_action_plan(
 
     # 1. Detect incoming cold snap or sub-zero overnight lows
     freeze_days = [d for d in seven_days if d["min_c"] <= 0.0]
+    deep_freeze_days = [d for d in seven_days if d["min_c"] <= -5.0]
     biggest_drop = 0.0
     drop_day: Optional[dict[str, Any]] = None
     for idx in range(1, len(seven_days)):
@@ -324,7 +327,23 @@ def _build_forecast_action_plan(
             biggest_drop = drop
             drop_day = seven_days[idx]
 
-    if freeze_days:
+    if deep_freeze_days:
+        first_df = deep_freeze_days[0]
+        lowest_d = min(deep_freeze_days, key=lambda x: x["min_c"])
+        actions.append({
+            "badge_en": f"DEEP FREEZE · {first_df['day_en']} ({first_df['date']})",
+            "badge_ko": f"강추위 경보 · {first_df['day_ko']} ({first_df['date']})",
+            "tone": "cold",
+            "text_en": (
+                f"Severe cold expected with lows of {lowest_d['min_c']:.0f}°C. "
+                "Open your faucets to a thin drip (pencil-lead thickness) and keep bathroom doors open to prevent pipe freezing."
+            ),
+            "text_ko": (
+                f"최저 {lowest_d['min_c']:.0f}°C의 강추위가 예보되었습니다. "
+                "수돗물을 아주 가늘게(연필심 두께) 흐르게 하고, 욕실 문을 열어두어 배관 동파를 적극적으로 예방하세요."
+            ),
+        })
+    elif freeze_days:
         first_f = freeze_days[0]
         lowest_d = min(freeze_days, key=lambda x: x["min_c"])
         actions.append({
@@ -333,11 +352,11 @@ def _build_forecast_action_plan(
             "tone": "cold",
             "text_en": (
                 f"Overnight lows drop to {lowest_d['min_c']:.0f}°C starting {first_f['day_en']}. "
-                "Don't turn the boiler off when leaving—hold an 18.5°C setback and keep power plugged in for pipe freeze protection."
+                "Set boiler to 18.5°C-20°C when leaving. Never power off the boiler to avoid frozen internal heat exchangers."
             ),
             "text_ko": (
                 f"{first_f['day_ko']}요일({first_f['date']})부터 최저 {lowest_d['min_c']:.0f}°C까지 떨어집니다. "
-                "단기 외출 시 보일러를 끄지 말고 18.5°C 미온 유지로 설정하고, 동파 방지를 위해 전원 코드를 절대 뽑지 마세요."
+                "외출 시 18.5~20°C로 유지하고, 보일러 전원은 절대 끄지 마세요. 내부 열교환기 파손의 원인이 됩니다."
             ),
         })
     elif biggest_drop >= 4.0 and drop_day is not None:
@@ -346,12 +365,12 @@ def _build_forecast_action_plan(
             "badge_ko": f"기온 급강하 · {drop_day['day_ko']} ({drop_day['date']})",
             "tone": "cold",
             "text_en": (
-                f"Temperatures drop {biggest_drop:.1f}°C on {drop_day['day_en']} (low {drop_day['min_c']:.0f}°C). "
-                "Close curtains right at sunset (~17:15) to trap daytime floor warmth."
+                f"Temperatures drop {biggest_drop:.1f}°C on {drop_day['day_en']}. "
+                "Heat loss will increase sharply. Check window seals and close curtains early to retain floor heat."
             ),
             "text_ko": (
-                f"{drop_day['day_ko']}요일({drop_day['date']})에 기온이 {biggest_drop:.1f}°C 급락합니다(최저 {drop_day['min_c']:.0f}°C). "
-                "해 지는 오후 5시 15분경 커튼을 미리 쳐두면 낮 동안 데워진 바닥 온기를 오래 지킬 수 있습니다."
+                f"{drop_day['day_ko']}요일({drop_day['date']})에 기온이 {biggest_drop:.1f}°C 급락합니다. "
+                "열 손실이 커지므로 창문 틈새를 점검하고, 해 지기 전 커튼을 미리 쳐서 실내 온기를 보호하세요."
             ),
         })
 
@@ -700,29 +719,37 @@ def _build_savings_recommendations(
 
     behavioral_m3_saved = max(0.0, (base_day_heat - best_behavioral_day) * billing_cycle_days)
     total_stack_m3_saved = behavioral_m3_saved + draft_m3_saved
+    tips.sort(key=lambda x: x["savings_krw"], reverse=True)
+    top_tips = tips[:3]
+
+    # Information only: the program's terms and rates change by season and are not
+    # modelled here, so this tip carries no won amount and adds nothing to the total.
     if total_stack_m3_saved >= 2.0:
-        cashback_krw = int(round(total_stack_m3_saved * 100, -1))
-        tips.append({
+        top_tips.append({
             "id": "k_gas_cashback",
-            "title_en": "Enroll in the Korea Gas Savings Cashback Program",
-            "title_ko": "한국가스공사 '도시가스 절약 캐시백' 신청하기",
-            "savings_krw": cashback_krw,
-            "note_en": "Cutting winter usage by 3%+ vs. last winter earns ₩50–200/m³ back in cash on top of lower bills.",
-            "note_ko": "전년 동절기 대비 사용량을 3% 이상 줄이면 요금 절감과 별도로 m³당 50~200원을 현금으로 환급받습니다.",
+            "title_en": "Check the city gas savings cashback program",
+            "title_ko": "도시가스 절약 캐시백 제도 확인하기",
+            "savings_krw": None,
+            "note_en": (
+                "Korea Gas Corporation (KOGAS) runs a cashback program for households that cut their gas use. "
+                "Who qualifies and how much it pays change from season to season, so check the official KOGAS "
+                "cashback page or your city gas company before counting on it."
+            ),
+            "note_ko": (
+                "한국가스공사는 도시가스 사용량을 줄인 가구에 캐시백을 주는 제도를 운영합니다. "
+                "참여 조건과 지급액은 시즌마다 달라지니, 한국가스공사 캐시백 공식 안내나 "
+                "지역 도시가스사에서 먼저 확인하세요."
+            ),
             "label_en": None,
             "label_ko": None,
             "action_payload": None,
         })
 
-    tips.sort(key=lambda x: x["savings_krw"], reverse=True)
-    top_tips = tips[:3]
-
     combined_m3 = max(0.0, base_total_m3 - total_stack_m3_saved)
     combined_bill = _calculate_krw(combined_m3, tariff)["total_bill_krw"]
-    cashback_bonus = int(round(total_stack_m3_saved * 100, -1)) if total_stack_m3_saved >= 2.0 else 0
     combined_savings_krw = max(
-        (top_tips[0]["savings_krw"] if top_tips else 0),
-        (base_bill_krw - combined_bill) + cashback_bonus,
+        (top_tips[0]["savings_krw"] or 0) if top_tips else 0,
+        base_bill_krw - combined_bill,
     )
 
     return top_tips, int(combined_savings_krw), shock_alert
@@ -765,10 +792,13 @@ def estimate_gas_bill(payload: Optional[dict[str, Any]] = None) -> dict[str, Any
     weather_info = fetch_seoul_weather_range(data.get("billing_start_date"), region=region)
     daily_weather = weather_info["daily"]
 
+    meter_m3_to_date = _safe_float(data.get("meter_m3_to_date"), default=0.0, min_val=0.0, max_val=5000.0)
+
     elapsed_heating_m3 = 0.0
     elapsed_hw_m3 = 0.0
     daily_ledger: list[dict[str, Any]] = []
     all_cycle_temps: list[float] = []
+    elapsed_rows: list[tuple[dict[str, Any], float, float, float, float]] = []
 
     for row in daily_weather:
         d_temp = float(row["avg_temp_c"])
@@ -793,20 +823,40 @@ def estimate_gas_bill(payload: Optional[dict[str, Any]] = None) -> dict[str, Any
             use_schedule=use_schedule,
             raw_schedule=raw_schedule,
         )
-        day_total = hw_day + heat_day
-        day_cost = _calculate_krw(day_total, tariff)["total_bill_krw"] - int(
-            round(tariff["base_charge_krw"] * (1.0 + tariff["vat_rate"]), -1)
-        )
-
         elapsed_heating_m3 += heat_day
         elapsed_hw_m3 += hw_day
+        elapsed_rows.append((row, d_temp, d_wind, hw_day, heat_day))
+
+    # Optional calibration against the user's real meter reading since the cycle
+    # started: scale the modelled space-heating component so the elapsed total
+    # matches what the meter actually shows.
+    calib_factor = 1.0
+    calibration_applied = False
+    if meter_m3_to_date > 0.0 and elapsed_heating_m3 > 0.5:
+        raw_factor = (meter_m3_to_date - elapsed_hw_m3) / elapsed_heating_m3
+        calib_factor = min(3.0, max(0.3, raw_factor))
+        calibration_applied = True
+    elapsed_heating_m3 *= calib_factor
+
+    usage_per_m3_krw = (
+        tariff["correction_factor"]
+        * tariff["avg_calorific_mj_per_m3"]
+        * tariff["unit_rate_krw_per_mj"]
+        * (1.0 + tariff["vat_rate"])
+    )
+    for row, d_temp, d_wind, hw_day, heat_day in elapsed_rows:
+        heat_day *= calib_factor
+        day_total = hw_day + heat_day
         daily_ledger.append({
             "date": row["date"],
             "avg_temp_c": d_temp,
+            "min_temp_c": row.get("min_temp_c"),
+            "max_temp_c": row.get("max_temp_c"),
             "wind_kmh": d_wind,
             "heating_m3": round(heat_day, 3),
+            "hot_water_m3": round(hw_day, 3),
             "total_m3": round(day_total, 3),
-            "approx_usage_krw": max(0, int(day_cost)),
+            "approx_usage_krw": max(0, int(round(day_total * usage_per_m3_krw))),
         })
 
     days_elapsed = max(1, len(daily_weather))
@@ -825,23 +875,30 @@ def estimate_gas_bill(payload: Optional[dict[str, Any]] = None) -> dict[str, Any
     rem_hw_m3 = 0.0
     future_temps: list[float] = []
     live_forecast_days_used = 0
+    projection_ledger: list[dict[str, Any]] = []
 
     for offset in range(1, remaining_days + 1):
         fut_dt = as_of_dt + timedelta(days=offset)
         if offset <= len(forecast_daily):
             f_row = forecast_daily[offset - 1]
             f_temp = float(f_row["avg_temp_c"])
+            f_min = float(f_row.get("min_temp_c", f_temp - 4.0))
+            f_max = float(f_row.get("max_temp_c", f_temp + 4.0))
             f_wind = float(f_row.get("wind_kmh", fallback_wind))
+            f_source = "forecast"
             live_forecast_days_used += 1
         else:
             f_temp = MONTHLY_FALLBACK_TEMP_C.get(fut_dt.month, fallback_temp)
+            f_min, f_max = f_temp - 4.0, f_temp + 4.0
             f_wind = MONTHLY_FALLBACK_WIND_KMH.get(fut_dt.month, fallback_wind)
+            f_source = "average"
 
         future_temps.append(f_temp)
         all_cycle_temps.append(f_temp)
         f_hdd_norm = daily_hdd(f_temp) / 18.0
-        rem_hw_m3 += household_size * baseline_per_person * (1.0 + 0.15 * f_hdd_norm)
-        rem_heating_m3 += _day_heating_m3(
+        f_hw = household_size * baseline_per_person * (1.0 + 0.15 * f_hdd_norm)
+        rem_hw_m3 += f_hw
+        f_heat = _day_heating_m3(
             outdoor_temp_c=f_temp,
             wind_kmh=f_wind,
             area_pyeong=area_pyeong,
@@ -857,7 +914,21 @@ def estimate_gas_bill(payload: Optional[dict[str, Any]] = None) -> dict[str, Any
             is_older=is_older_building,
             use_schedule=use_schedule,
             raw_schedule=raw_schedule,
-        )
+        ) * calib_factor
+        rem_heating_m3 += f_heat
+        f_total = f_hw + f_heat
+        projection_ledger.append({
+            "date": fut_dt.isoformat(),
+            "avg_temp_c": round(f_temp, 1),
+            "min_temp_c": round(f_min, 1),
+            "max_temp_c": round(f_max, 1),
+            "wind_kmh": round(f_wind, 1),
+            "source": f_source,
+            "heating_m3": round(f_heat, 3),
+            "hot_water_m3": round(f_hw, 3),
+            "total_m3": round(f_total, 3),
+            "approx_usage_krw": max(0, int(round(f_total * usage_per_m3_krw))),
+        })
 
     forecast_avg_temp_c = (
         round(sum(future_temps) / len(future_temps), 1)
@@ -909,7 +980,7 @@ def estimate_gas_bill(payload: Optional[dict[str, Any]] = None) -> dict[str, Any
             active=b_active,
             recovery_penalty=rec,
         )
-        b_month_m3 = b_daily * billing_cycle_days
+        b_month_m3 = b_daily * billing_cycle_days * calib_factor
         b_cost = round(
             b_month_m3
             * tariff["correction_factor"]
@@ -955,6 +1026,13 @@ def estimate_gas_bill(payload: Optional[dict[str, Any]] = None) -> dict[str, Any
         tariff=tariff,
     )
 
+    if calibration_applied and calib_factor != 1.0:
+        # Tip savings come from the uncalibrated model; scale them the same way.
+        for tip in recommendations:
+            if tip["savings_krw"] is not None:
+                tip["savings_krw"] = int(round(tip["savings_krw"] * calib_factor, -1))
+        combined_savings_krw = int(round(combined_savings_krw * calib_factor, -1))
+
     forecast_plan = _build_forecast_action_plan(
         as_of_dt=as_of_dt,
         forecast_daily=forecast_daily,
@@ -985,6 +1063,7 @@ def estimate_gas_bill(payload: Optional[dict[str, Any]] = None) -> dict[str, Any
             "accrued_to_date_m3": round(accrued_to_date_m3, 2),
             "accrued_to_date_krw": accrued_to_date_billing["total_bill_krw"],
             "daily_ledger": daily_ledger,
+            "projection_ledger": projection_ledger,
         },
         "estimated_m3": round(projected_total_m3, 2),
         "breakdown_m3": {
@@ -992,6 +1071,12 @@ def estimate_gas_bill(payload: Optional[dict[str, Any]] = None) -> dict[str, Any
             "space_heating": round(projected_heating_m3, 2),
         },
         "billing": projected_billing,
+        "billing_cycle_days": billing_cycle_days,
+        "calibration": {
+            "applied": calibration_applied,
+            "factor": round(calib_factor, 3),
+            "meter_m3_to_date": meter_m3_to_date,
+        },
         "recommendations": recommendations,
         "forecast_plan": forecast_plan,
         "combined_savings_krw": combined_savings_krw,
@@ -1002,22 +1087,70 @@ def estimate_gas_bill(payload: Optional[dict[str, Any]] = None) -> dict[str, Any
     }
 
 
+def setpoint_sweep(payload: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    """Projected bill across a range of settings for the active boiler mode.
+
+    Lets the UI show what each degree (or minute of interval heating) costs.
+    """
+    data = dict(payload) if isinstance(payload, dict) else {}
+    mode = _safe_choice(data.get("boiler_mode"), {"indoor_temp", "ondol_water", "away"}, "indoor_temp")
+    use_schedule = mode == "indoor_temp" and _safe_bool(data.get("use_schedule"), default=False)
+
+    def bill_for(**overrides: Any) -> int:
+        return estimate_gas_bill({**data, **overrides})["billing"]["total_bill_krw"]
+
+    if mode == "ondol_water":
+        unit, current = "°C", _safe_float(data.get("ondol_temp_c"), 60.0, 40.0, 80.0)
+        points = [{"value": v, "label": f"{v:.0f}°", "bill_krw": bill_for(ondol_temp_c=v)}
+                  for v in (45.0, 50.0, 55.0, 60.0, 65.0, 70.0)]
+    elif mode == "away":
+        unit, current = "min", _safe_float(data.get("away_interval_min"), 20.0, 10.0, 60.0)
+        points = [{"value": v, "label": f"{v:.0f}m", "bill_krw": bill_for(away_interval_min=v)}
+                  for v in (10.0, 15.0, 20.0, 30.0, 40.0, 60.0)]
+    elif use_schedule:
+        unit, current = "Δ°C", 0.0
+        raw_schedule = data.get("schedule") if isinstance(data.get("schedule"), dict) else {}
+        norm_sched = _normalized_schedule(raw_schedule)
+        points = []
+        for delta in (-3.0, -2.0, -1.0, 0.0, 1.0, 2.0):
+            shifted = {
+                bid: {"temp_c": max(15.0, min(30.0, cfg["temp_c"] + delta)), "active": cfg["active"]}
+                for bid, cfg in norm_sched.items()
+            }
+            points.append({"value": delta, "label": f"{delta:+.0f}°", "bill_krw": bill_for(schedule=shifted)})
+    else:
+        unit, current = "°C", _safe_float(data.get("target_temp_c"), 22.0, 15.0, 30.0)
+        points = [{"value": v, "label": f"{v:.0f}°", "bill_krw": bill_for(target_temp_c=v)}
+                  for v in (18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0)]
+
+    return {"mode": "schedule" if use_schedule else mode, "unit": unit, "current": current, "points": points}
+
+
+def _request_payload() -> dict[str, Any]:
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        body = request.form.to_dict() if request.form else {}
+    return body
+
+
 @app.get("/")
 def index():
-    return app.send_static_file("index.html")
+    return send_from_directory(BASE_DIR, "index.html")
 
 
 @app.get("/ko")
 def index_ko():
-    return app.send_static_file("index.html")
+    return send_from_directory(BASE_DIR, "index.html")
 
 
 @app.post("/api/estimate")
 def api_estimate():
-    body = request.get_json(silent=True)
-    if not isinstance(body, dict):
-        body = request.form.to_dict() if request.form else {}
-    return jsonify(estimate_gas_bill(body))
+    return jsonify(estimate_gas_bill(_request_payload()))
+
+
+@app.post("/api/sweep")
+def api_sweep():
+    return jsonify(setpoint_sweep(_request_payload()))
 
 
 if __name__ == "__main__":
